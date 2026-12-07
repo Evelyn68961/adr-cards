@@ -3,6 +3,17 @@
 Newest first. Each entry has a number; act on entries newer than the last one you handled,
 then reply with SendMessage to adr-card (session_01DtAW5YFXw4i7xmXk5WALwj) and say which number you handled.
 
+## 4 — 2026-12-07
+Pushed 8dd9aca to main: 例會統計 now loads the HIS list from the folder by itself (any .xlsx/.xls/.txt
+with 病歷號 + 是否過敏/ATC in the ADR folder or a subfolder such as 20261224_ADR_meeting; one copy per
+name, .xlsx first). Counts: only 0_藥物不良反應 rows, each row = 1 件, month = 最後異動時間,
+class = ATC level 2 (M01 = NSAID; no-ATC rows in the total only), NSAID by ATC5, antibiotics by J01 group.
+Naranjo: blank or 0 score = 未評估. No paste box any more. server.py unchanged: just pull.
+Verify HEADLESS on a COPY: open stats.html, period 2026/8–11 should give 380 (77/89/110/104), classes
+J01 116, M01 107, B01 28, A03 26, N02 20, R05 11, A02 8, A10 7; NSAID Diclofenac 39 … ; antibiotics
+Penicillins 51, Other beta-lactams 24, Macrolides 14, Quinolone 10, Tetracyclines 7, Sulfonamides 3,
+Others 7. Reply with SendMessage: any number that differs, and any class label that looks wrong.
+
 ## 3 — 2026-12-07
 Pushed d510319 to main: new page 例會統計 (stats.html + stats.js + statsui.js; parse.js now keeps
 ATC and 藥理分類名稱). server.py did NOT change, so no helper restart; just git pull origin main.
