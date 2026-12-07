@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon-overview.svg">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2f6f73">
-  <link rel="stylesheet" href="style.css?v=20261207">
+  <link rel="stylesheet" href="style.css?v=20261207d">
 </head>
 <body class="statspage">
   <header>
@@ -52,7 +52,7 @@
         <figure><canvas id="chartNsaid"></canvas><figcaption><button type="button" class="secondary" data-png="chartNsaid">下載 PNG</button></figcaption></figure>
         <figure><canvas id="chartAb"></canvas><figcaption><button type="button" class="secondary" data-png="chartAb">下載 PNG</button></figcaption></figure>
       </div>
-      <p class="hint">藥理分類依 ATC 第二層（M01 = NSAID）；沒有 ATC 的列算在總件數、不在分類圖。NSAID 依成分合併不同廠牌、劑量、劑型；抗生素依 ATC 分組（J01C 盤尼西林、J01D 其他 β-lactam、J01M Quinolone、J01A Tetracycline、J01F Macrolide、J01E Sulfonamide，其餘為 Others）。</p>
+      <p class="hint">藥理分類依 ATC 第二層（M01 = NSAID）；HIS 沒有 ATC 時依藥名補上（下方列出），仍無法判斷的只算在總件數、不在分類圖。NSAID 依成分合併不同廠牌、劑量、劑型；抗生素依 ATC 分組（J01C 盤尼西林、J01D 其他 β-lactam、J01M Quinolone、J01A Tetracycline、J01F Macrolide、J01E Sulfonamide，其餘為 Others）。</p>
       <div id="checks"></div>
 
       <h2 class="st-h">已撰寫案例（通報表）</h2>
@@ -81,7 +81,7 @@
   <script src="parse.js?v=20261207b"></script>
   <script src="forms.js?v=20261127c"></script>
   <script src="pdfform.js?v=20261128c"></script>
-  <script src="stats.js?v=20261207c"></script>
-  <script src="statsui.js?v=20261207c"></script>
+  <script src="stats.js?v=20261207d"></script>
+  <script src="statsui.js?v=20261207d"></script>
 </body>
 </html>

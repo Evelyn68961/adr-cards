@@ -400,3 +400,4 @@ button:disabled { opacity: .4; cursor: default; }
 .st-check summary { cursor: pointer; color: var(--warn-text, #8a5a00); }
 .st-trend { min-height: 220px; font-family: ui-monospace, Consolas, monospace; }
 .statspage .file-btn.secondary { border-color: var(--border); color: var(--text); }
+.st-exclude { display: block; margin-top: 10px; } .st-exclude input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: 16em; }

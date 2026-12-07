@@ -22,6 +22,7 @@
   let summary = null;
   let trend = Object.assign({}, S.SEED);
   let forms = null;       // written-up cases (通報表), null until read
+  let excluded = [];      // 識別碼 left out of 已撰寫案例 (e.g. a re-entry of an older case)
 
   function toast(text) {
     const t = $('toast');
@@ -375,7 +376,7 @@
     }
     const lo = rocKey(summary.from);
     const hi = rocKey(summary.to);
-    const inPeriod = forms.filter(f => /^\d{7}$/.test(f.id) && F.monthOf(f) >= lo && F.monthOf(f) <= hi);
+    const inPeriod = forms.filter(f => /^\d{7}$/.test(f.id) && F.monthOf(f) >= lo && F.monthOf(f) <= hi && !excluded.includes(f.id));
     const nar = S.naranjoBreakdown(inPeriod);
     const hartwig = inPeriod.filter(f => F.hartwigLevel(f.hartwig) >= 4).length;
     const p = document.createElement('p');
@@ -401,7 +402,29 @@
     const controls = document.createElement('div');
     controls.className = 'controls';
     controls.append(copy, picker);
-    box.replaceChildren(p, wrap, controls);
+    // Ids not to count, kept with the trend; and the ids that are counted.
+    const ex = document.createElement('label');
+    ex.className = 'st-exclude';
+    ex.textContent = '不計的識別碼（如重複輸入的舊案例）：';
+    const exInput = document.createElement('input');
+    exInput.type = 'text';
+    exInput.value = excluded.join(' ');
+    exInput.placeholder = '1151010';
+    exInput.addEventListener('change', async () => {
+      excluded = [...new Set(exInput.value.match(/\d{7}/g) || [])];
+      showWritten();
+      await saveState();
+    });
+    ex.append(exInput);
+    const ids = document.createElement('details');
+    ids.className = 'st-check';
+    const sum = document.createElement('summary');
+    sum.textContent = `計入的識別碼（${inPeriod.length}）`;
+    const list = document.createElement('p');
+    list.className = 'hint';
+    list.textContent = inPeriod.map(f => f.id).sort().join('、');
+    ids.append(sum, list);
+    box.replaceChildren(p, wrap, controls, ex, ids);
   }
 
   // ---- trend list ----
@@ -411,10 +434,17 @@
     try {
       if (folder) {
         const file = await (await folder.getFileHandle(TREND_FILE)).getFile();
-        saved = JSON.parse(await file.text()).trend;
+        const state = JSON.parse(await file.text());
+        saved = state.trend;
+        excluded = Array.isArray(state.excluded) ? state.excluded : [];
       }
     } catch (e) { /* none yet */ }
-    if (!saved) { try { saved = JSON.parse(localStorage.getItem(TREND_KEY) || 'null'); } catch (e) { /* blocked */ } }
+    if (!saved) {
+      try {
+        saved = JSON.parse(localStorage.getItem(TREND_KEY) || 'null');
+        excluded = JSON.parse(localStorage.getItem(TREND_KEY + '-excluded') || '[]');
+      } catch (e) { /* blocked */ }
+    }
     trend = saved && typeof saved === 'object' ? saved : Object.assign({}, S.SEED);
     $('trend').value = S.trendText(trend);
   }
@@ -424,12 +454,23 @@
     if (!Object.keys(t).length) { $('trendStatus').textContent = '沒有可讀的月份（每行「年/月 件數」）。'; return; }
     trend = t;
     $('trend').value = S.trendText(trend);
-    try { localStorage.setItem(TREND_KEY, JSON.stringify(trend)); } catch (e) { /* blocked */ }
+    await saveState();
+    if (summary) drawCharts();
+  }
+
+  // The trend months and the left-out ids: ADR例會統計.json (or this browser).
+  async function saveState() {
+    try {
+      localStorage.setItem(TREND_KEY, JSON.stringify(trend));
+      localStorage.setItem(TREND_KEY + '-excluded', JSON.stringify(excluded));
+    } catch (e) { /* blocked */ }
     try {
       if (folder) {
-        const w = await (await folder.getFileHandle(TREND_FILE, { create: true })).createWritable();
-        await w.write(JSON.stringify({ trend, saved: new Date().toISOString() }, null, 1));
-        await w.close();
+        await window.ADRLocal.serial(async () => {
+          const w = await (await folder.getFileHandle(TREND_FILE, { create: true })).createWritable();
+          await w.write(JSON.stringify({ trend, excluded, saved: new Date().toISOString() }, null, 1));
+          await w.close();
+        });
         $('trendStatus').textContent = `已存入 ${TREND_FILE}`;
       } else {
         $('trendStatus').textContent = '已存在這個瀏覽器（沒有 ADR 資料夾）';
@@ -437,7 +478,6 @@
     } catch (e) {
       $('trendStatus').textContent = '存檔失敗：' + e.message;
     }
-    if (summary) drawCharts();
   }
 
   function addPeriodMonths() {
