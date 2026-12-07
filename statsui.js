@@ -486,32 +486,9 @@
   $('addMonths').addEventListener('click', addPeriodMonths);
   $('trend').addEventListener('change', () => { trend = S.parseTrend($('trend').value); if (summary) drawCharts(); });
 
-  // Every HIS ADR list saved in the ADR folder (root and ADR_yyyMM folders):
-  // any spreadsheet or text file with the HIS header (病歷號 … ATC …).
-  async function loadHisFiles() {
-    $('sourceStatus').textContent = '讀取 ADR 資料夾…';
-    const scan = async (dir, prefix) => {
-      for await (const name of dir.keys()) {
-        if (!/\.(xlsx?|txt|tsv|csv)$/i.test(name) || /^~\$/.test(name) || name === 'ADR通報.xlsx') continue;
-        if (window.ADRPdfForm.isFormFile(name) && /通報表/.test(name)) continue;
-        try {
-          const text = textOf(await bytesOf(await (await dir.getFileHandle(name)).getFile()), name);
-          if (/病歷號/.test(text) && /(^|\t)(ATC|藥理分類名稱)(\t|$)/m.test(text)) sources.push({ name: prefix + name, text });
-        } catch (e) { /* not readable */ }
-      }
-    };
-    await scan(folder, '');
-    for await (const name of folder.keys()) {
-      if (/^ADR_\d{5}$/.test(name)) await scan(await folder.getDirectoryHandle(name), name + '\\');
-    }
-    if (sources.length) refresh();
-    else $('sourceStatus').textContent = 'ADR 資料夾裡沒有找到 HIS ADR 清單檔。';
-  }
-
   (async () => {
     folder = window.ADRLocal ? await window.ADRLocal.detect() : null;
     await loadTrend();
-    if (folder) await loadHisFiles().catch(e => { $('sourceStatus').textContent = '讀取失敗：' + e.message; });
     if (folder) loadForms().catch(() => { forms = []; showWritten(); });
   })();
 })();
