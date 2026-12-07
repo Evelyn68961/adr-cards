@@ -145,6 +145,7 @@
     };
     add('沒有 ATC 的藥品（算在總件數，不在分類圖）', summary.noAtc);
     add('不在分類名稱表的 ATC（圖上顯示代碼）', summary.unknown);
+    add('HIS 沒有 ATC、依藥名補上 ATC 的藥品（請確認）', summary.byName);
   }
 
   // ---- charts (canvas, plain spreadsheet style) ----

@@ -55,14 +55,32 @@
     M04: 'Antigout preparations', M05: 'Drugs for bone diseases', N01: 'Anesthetics', N02: 'Analgesics', N03: 'Antiepileptics',
     N04: 'Anti-parkinson drugs', N05: 'Psycholeptics', N06: 'Psychoanaleptics', N07: 'Other nervous system drugs',
     P01: 'Antiprotozoals', P02: 'Anthelmintics', R01: 'Nasal preparations', R03: 'Obstructive airway',
-    R05: 'Cough and cold preparations', R06: 'Antihistamines', S01: 'Ophthalmologicals', V03: 'All other therapeutic products',
+    R05: 'Cough and cold preparations', R06: 'Antihistamines', S01: 'Ophthalmologicals', S02: 'Otologicals', S03: 'Ophthalmological and otological preparations', V03: 'All other therapeutic products',
     V04: 'Diagnostic agents', V08: 'Contrast Media',
   };
+
+  // HIS sometimes leaves ATC empty for a drug keyed by hand: the ATC from
+  // the drug name, for common ones (listed on the page as "ATC 依藥名").
+  const NAME_ATC = [
+    [/clindamycin|lindacin|dalacin/i, 'J01FF01'], [/penicillin\s*G|benzylpenicillin/i, 'J01CE01'],
+    [/amoxicillin|amoxil/i, 'J01CA04'], [/augmentin|curam/i, 'J01CR02'], [/ampicillin/i, 'J01CA01'],
+    [/piperacillin|tazocin|tapimycin/i, 'J01CR05'], [/cefazolin|cephalexin|keflex/i, 'J01DB'],
+    [/ceftriaxone|cefin|rocephin/i, 'J01DD04'], [/cefoperazone|brosym|burotam/i, 'J01DD62'],
+    [/levofloxacin|cravit/i, 'J01MA12'], [/ciprofloxacin|ciproxin/i, 'J01MA02'], [/moxifloxacin|avelox/i, 'J01MA14'],
+    [/doxycycline/i, 'J01AA02'], [/minocycline/i, 'J01AA08'], [/tigecycline|tygacil/i, 'J01AA12'],
+    [/vancomycin/i, 'J01XA01'], [/teicoplanin|teicod|targocid/i, 'J01XA02'], [/sulfamethoxazole|baktar|bactrim/i, 'J01EE01'],
+    [/azithromycin|zithromax/i, 'J01FA10'], [/clarithromycin|klaricid/i, 'J01FA09'], [/metronidazole|flagyl/i, 'J01XD01'],
+    [/diclofenac|voren|cataflam|meitan/i, 'M01AB05'], [/ibuprofen|ibufor/i, 'M01AE01'], [/ketorolac/i, 'M01AB15'],
+    [/mefenamic|ponstan/i, 'M01AG01'], [/celecoxib|celebrex/i, 'M01AH01'], [/acetaminophen|paracetamol|panadol|acetal/i, 'N02BE01'],
+  ];
+  const nameAtc = r => { const hit = NAME_ATC.find(([re]) => re.test(r.drug || '')); return hit ? hit[1] : ''; };
+  // ATC of a row: HIS's, else from the drug name.
+  const atcOf = r => String(r.atc || '').trim().toUpperCase() || nameAtc(r);
 
   // The class a row is counted under: ATC level 2 (M01 = "NSAID"). A row
   // without ATC counts in the total but not in the class chart.
   function classOf(r) {
-    const atc2 = String(r.atc || '').trim().toUpperCase().slice(0, 3);
+    const atc2 = atcOf(r).slice(0, 3);
     if (!/^[A-Z]\d\d$/.test(atc2)) return '';
     return ATC2[atc2] || atc2;
   }
@@ -77,9 +95,9 @@
     M01AG01: 'Mefenamic acid', M01AG02: 'Tolfenamic acid', M01AH01: 'Celecoxib', M01AH04: 'Parecoxib',
     M01AH05: 'Etoricoxib', M01AX01: 'Nabumetone', M01AX17: 'Nimesulide',
   };
-  const isNsaid = r => /^M01A/i.test(r.atc || '');
+  const isNsaid = r => /^M01A/.test(atcOf(r));
   function nsaidName(r) {
-    const atc = String(r.atc || '').toUpperCase();
+    const atc = atcOf(r);
     if (NSAID_ATC[atc]) return NSAID_ATC[atc];
     // Unknown code: the drug's first word ("Voren 25 mg" → "Voren").
     const word = (String(r.drug || '').match(/[A-Za-z][A-Za-z-]+/) || [atc || 'Unknown'])[0];
@@ -91,9 +109,9 @@
     ['J01C', 'Penicillins'], ['J01D', 'Other beta-lactams'], ['J01M', 'Quinolone'], ['J01A', 'Tetracyclines'],
     ['J01F', 'Macrolides'], ['J01E', 'Sulfonamides'],
   ];
-  const isAntibiotic = r => /^J01/i.test(r.atc || '');
+  const isAntibiotic = r => /^J01/.test(atcOf(r));
   function antibioticGroup(r) {
-    const atc = String(r.atc || '').toUpperCase();
+    const atc = atcOf(r);
     const hit = ANTIBIOTIC_GROUPS.find(([prefix]) => atc.startsWith(prefix));
     return hit ? hit[1] : 'Others';
   }
@@ -116,7 +134,7 @@
     const inPeriod = r => monthNum(monthLabel(r.edited)) >= monthNum(from) && monthNum(monthLabel(r.edited)) <= monthNum(to);
     const all = rows.filter(inPeriod);
     const adr = all.filter(isAdr);
-    const unknown = tally(adr.filter(r => classOf(r) && !ATC2[String(r.atc).toUpperCase().slice(0, 3)]), r => `${String(r.atc).toUpperCase().slice(0, 3)}（${r.drug}）`);
+    const unknown = tally(adr.filter(r => classOf(r) && !ATC2[atcOf(r).slice(0, 3)]), r => `${atcOf(r).slice(0, 3)}（${r.drug}）`);
     return {
       from, to,
       cases: adr.length,
@@ -125,6 +143,7 @@
       classes: tally(adr, classOf),
       noAtc: tally(adr.filter(r => !classOf(r)), r => r.drug || r.drugCode || '（沒有藥名）').map(x => `${x.name}　${x.n} 件`),
       unknown: unknown.map(u => `${u.name}　${u.n} 件`),
+      byName: tally(adr.filter(r => !String(r.atc || '').trim() && nameAtc(r)), r => `${r.drug} → ${nameAtc(r)}`).map(x => `${x.name}　${x.n} 件`),
       nsaid: tally(adr.filter(isNsaid), nsaidName),
       nsaidCases: adr.filter(isNsaid).length,
       antibiotics: tally(adr.filter(isAntibiotic), antibioticGroup),
@@ -164,7 +183,8 @@
   const pct = (k, n) => `${Math.round((k / n) * 100)}%`;
   function agendaText(s) {
     const lines = [`本會期院內通報 ADR 件數共 **${s.cases}** 件 (${roc(s.from)}至${roc(s.to)})`];
-    const cls = s.classes;
+    // Past agendas say 抗生素 for the antibacterials.
+    const cls = s.classes.map(c => (c.name === 'Antibacterials' ? Object.assign({}, c, { name: '抗生素' }) : c));
     if (cls.length) {
       lines.push(`按藥理分類：以**${cls[0].name}**最多，共 **${cls[0].n}** 件` +
         (cls[1] ? `；${cls[1].name} 次之，共 **${cls[1].n}** 件。` : '。'));

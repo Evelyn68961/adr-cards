@@ -48,6 +48,10 @@ test('classes are ATC level 2 (M01 = NSAID); a row without ATC is only in the to
   const cls = Object.fromEntries(s.classes.map(c => [c.name, c.n]));
   assert.deepEqual(cls, { Antibacterials: 5, NSAID: 3, 'Antithrombotic agents': 1 });
   assert.deepEqual(s.noAtc, ['Herbal 散　1 件']);
+  // No ATC from HIS but a known drug name: the ATC comes from the name.
+  const t = S.summarize(S.combine([text([his('000000010K', '自行輸入', 'LinDACIN 膠囊 150 mg', '', ADR, '', 'Rash', '2026/08/05 09:00:00')])]), '2026/8', '2026/8');
+  assert.deepEqual(t.antibiotics, [{ name: 'Macrolides', n: 1 }]);
+  assert.deepEqual(t.byName, ['LinDACIN 膠囊 150 mg → J01FF01　1 件']);
 });
 
 test('NSAIDs merge brands of one ingredient; antibiotics fall into ATC groups', () => {
@@ -66,7 +70,7 @@ test('agenda text, counts table, trend list and Naranjo groups', () => {
   const s = S.summarize(S.combine([text(ROWS)]), '2026/8', '2026/9');
   const t1 = S.agendaText(s);
   assert.match(t1, /^本會期院內通報 ADR 件數共 \*\*10\*\* 件 \(115年8月至115年9月\)/);
-  assert.match(t1, /以\*\*Antibacterials\*\*最多，共 \*\*5\*\* 件；NSAID 次之，共 \*\*3\*\* 件。/);
+  assert.match(t1, /以\*\*抗生素\*\*最多，共 \*\*5\*\* 件；NSAID 次之，共 \*\*3\*\* 件。/);
   assert.match(t1, /NSAID \(共 \*\*3\*\* 件\) 個別件數：以 Diclofenac 共 \*\*2\*\* 件最多 \(67%\)/);
   const tsv = S.countsTsv(s);
   assert.ok(!/000000|王藥師|X\t/.test(tsv), 'no 病歷號 or names');
