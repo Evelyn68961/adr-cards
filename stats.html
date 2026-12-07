@@ -18,15 +18,9 @@
 
   <main>
     <section class="panel">
-      <span class="step">貼上 HIS 的 ADR 清單，或選擇 HIS 匯出的檔案</span>
-      <textarea id="paste" spellcheck="false" placeholder="病歷號&#9;姓名&#9;藥碼&#9;MDPNAME&#9;ATC&#9;…&#9;最後異動時間"></textarea>
-      <div class="controls">
-        <button id="addBtn" type="button">加入</button>
-        <label class="file-btn">選擇檔案<input id="fileInput" type="file" accept=".xls,.xlsx,.txt,.tsv,.csv" multiple hidden></label>
-        <button id="clearBtn" type="button" class="secondary">全部清除</button>
-        <span id="sourceStatus" class="hint"></span>
-      </div>
-      <ul id="sources" class="st-sources"></ul>
+      <p class="st-source"><span id="sourceStatus" class="hint">讀取中…</span>
+        <label class="file-btn secondary">選擇檔案<input id="fileInput" type="file" accept=".xls,.xlsx,.txt,.tsv,.csv" multiple hidden></label></p>
+      <p class="hint">來源：ADR 資料夾（或其中的資料夾，如 20261224_ADR_meeting）裡的 HIS「藥物過敏明細」。只算「0_藥物不良反應」，月份依最後異動時間，每一列（每個藥品）算一件。</p>
     </section>
 
     <section id="results" class="panel" hidden>
@@ -37,13 +31,12 @@
         </span>
       </div>
       <div class="stats">
-        <div class="stat stat-next"><span class="stat-label">通報件數（案例）</span><span id="statCases" class="stat-value"></span></div>
-        <div class="stat"><span class="stat-label">HIS 原始列數</span><span id="statRows" class="stat-value"></span></div>
-        <div class="stat"><span class="stat-label">NSAID 案例</span><span id="statNsaid" class="stat-value"></span></div>
-        <div class="stat"><span class="stat-label">抗生素案例</span><span id="statAb" class="stat-value"></span></div>
+        <div class="stat stat-next"><span class="stat-label">通報件數</span><span id="statCases" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">藥物過敏（不計）</span><span id="statRows" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">NSAID</span><span id="statNsaid" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">抗生素</span><span id="statAb" class="stat-value"></span></div>
       </div>
-      <p class="hint">「案例」：同病歷號、同得知日期、同症狀算一件（和通報卡相同）。「原始列數」：HIS 每個藥品一列。請對照過去的議程看用哪一個。</p>
-      <div class="table-wrap"><table class="st-months"><thead><tr><th>月份</th><th>案例</th><th>原始列數</th></tr></thead><tbody id="monthRows"></tbody></table></div>
+      <div class="table-wrap"><table class="st-months"><thead><tr><th>月份</th><th>件數</th></tr></thead><tbody id="monthRows"></tbody></table></div>
 
       <h2 class="st-h">議程文字</h2>
       <pre id="agenda" class="st-agenda"></pre>
@@ -59,7 +52,7 @@
         <figure><canvas id="chartNsaid"></canvas><figcaption><button type="button" class="secondary" data-png="chartNsaid">下載 PNG</button></figcaption></figure>
         <figure><canvas id="chartAb"></canvas><figcaption><button type="button" class="secondary" data-png="chartAb">下載 PNG</button></figcaption></figure>
       </div>
-      <p class="hint">一件案例有多個藥品時：總件數只算一次，藥理分類圖則每個分類各算一次（所以分類加總可能大於總件數）。NSAID 依成分合併不同廠牌、劑量、劑型；抗生素依 ATC 分組（J01C 盤尼西林、J01D 其他 β-lactam、J01M Quinolone、J01A Tetracycline、J01F Macrolide、J01E Sulfonamide，其餘為 Others）。</p>
+      <p class="hint">藥理分類依 ATC 第二層（M01 = NSAID）；沒有 ATC 的列算在總件數、不在分類圖。NSAID 依成分合併不同廠牌、劑量、劑型；抗生素依 ATC 分組（J01C 盤尼西林、J01D 其他 β-lactam、J01M Quinolone、J01A Tetracycline、J01F Macrolide、J01E Sulfonamide，其餘為 Others）。</p>
       <div id="checks"></div>
 
       <h2 class="st-h">已撰寫案例（通報表）</h2>
@@ -85,10 +78,10 @@
   <script src="lib/xlsx.full.min.js?v=20261030"></script>
   <script src="dropdown.js?v=20261110b"></script>
   <script src="local.js?v=20261128e"></script>
-  <script src="parse.js?v=20261207"></script>
+  <script src="parse.js?v=20261207b"></script>
   <script src="forms.js?v=20261127c"></script>
   <script src="pdfform.js?v=20261128c"></script>
-  <script src="stats.js?v=20261207"></script>
-  <script src="statsui.js?v=20261207"></script>
+  <script src="stats.js?v=20261207b"></script>
+  <script src="statsui.js?v=20261207b"></script>
 </body>
 </html>

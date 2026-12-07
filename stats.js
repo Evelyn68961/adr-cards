@@ -9,22 +9,29 @@
 
   // ---- reading ----
 
-  // One HIS row, the same in every paste (pastes of overlapping months).
-  const rowId = r => [r.chartNo, String(r.drugCode).trim().toUpperCase(), P.formatDateTime(r.date), r.symptom].join('|');
+  // One HIS row, the same in every file (the list is saved as .xlsx, .txt …).
+  const rowId = r => [r.chartNo, String(r.drugCode).trim().toUpperCase(), P.formatDateTime(r.edited), r.symptom, r.allergy].join('|');
 
-  // Several pastes or files → every HIS row once, and the cases grouped like
-  // the cards (same 病歷號 + 得知日期 + 症狀 = one case).
+  // Several files or pastes → every HIS row once. A row that a file lists
+  // twice stays twice; the same list saved in two files counts once (each
+  // row is kept as often as the file that has it most often).
   function combine(texts) {
-    const seen = new Map();
+    const best = new Map();   // rowId -> rows
     const skipped = [];
     texts.forEach((text, i) => {
       const { rawRows, skipped: s } = P.parseText(text);
-      rawRows.forEach(r => { if (!seen.has(rowId(r))) seen.set(rowId(r), r); });
+      const here = new Map();
+      rawRows.forEach(r => { const k = rowId(r); if (!here.has(k)) here.set(k, []); here.get(k).push(r); });
+      here.forEach((list, k) => { if (!best.has(k) || best.get(k).length < list.length) best.set(k, list); });
       s.forEach(x => skipped.push(Object.assign({ source: i }, x)));
     });
-    const rows = [...seen.values()];
-    return { rows, cases: P.groupCases(rows), skipped };
+    const rows = [...best.values()].flat();
+    return { rows, skipped };
   }
+
+  // The meeting counts adverse reactions only: 是否過敏 "0_藥物不良反應",
+  // not "1_藥物過敏" (allergy history). A list without the column counts all.
+  const isAdr = r => !r.allergy || /^0|不良反應/.test(r.allergy);
 
   // "2026/8" for a date: the agenda's month label.
   const monthLabel = d => `${d.getFullYear()}/${d.getMonth() + 1}`;
@@ -32,91 +39,96 @@
 
   // ---- classifying a drug ----
 
-  // ATC level 2 (first 3 characters), for drugs HIS gave no 藥理分類名稱.
+  // ATC level 2 (first 3 characters) → the class label on the chart.
   const ATC2 = {
-    A02: 'Drugs for acid related disorders', A03: 'Gastrointestinal disorders', A10: 'Blood glucose lowering drugs',
-    B01: 'Antithrombotic agents', C01: 'Cardiac therapy', C03: 'Diuretics', C07: 'Beta blocking agents',
-    C08: 'Calcium channel blockers', C09: 'Renin-angiotensin system', C10: 'Lipid modifying agents',
-    H02: 'Corticosteroids for Systemic Use', J01: 'Antibacterials', J02: 'Antimycotics', J04: 'Antimycobacterials',
-    J05: 'Antivirals', J07: 'Vaccines', L01: 'Antineoplastic agents', L04: 'Immunosuppressants',
-    M01: 'NSAID', M03: 'Muscle relaxants', M04: 'Antigout preparations', N02: 'Analgesics', N03: 'Antiepileptics',
-    N05: 'Psycholeptics', N06: 'Psychoanaleptics', R03: 'Obstructive airway', R05: 'Cough and cold preparations',
-    R06: 'Antihistamines', V08: 'Contrast Media',
+    A01: 'Stomatological preparations', A02: 'Drugs for acid related disorders', A03: 'Gastrointestinal disorders',
+    A04: 'Antiemetics', A05: 'Bile and liver therapy', A06: 'Laxatives', A07: 'Antidiarrheals',
+    A10: 'Blood glucose lowering drugs', A11: 'Vitamins', A12: 'Mineral supplements', A16: 'Other alimentary tract products',
+    B01: 'Antithrombotic agents', B02: 'Antihemorrhagics', B03: 'Antianemic preparations', B05: 'Blood substitutes and perfusion solutions',
+    C01: 'Cardiac therapy', C02: 'Antihypertensives', C03: 'Diuretics', C04: 'Peripheral vasodilators', C05: 'Vasoprotectives',
+    C07: 'Beta blocking agents', C08: 'Calcium channel blockers', C09: 'Renin-angiotensin system', C10: 'Lipid modifying agents',
+    D01: 'Antifungals for dermatological use', D06: 'Dermatological antibiotics', D07: 'Dermatological corticosteroids',
+    G03: 'Sex hormones', G04: 'Urologicals', H01: 'Pituitary and hypothalamic hormones', H02: 'Corticosteroids for Systemic Use',
+    H03: 'Thyroid therapy', H05: 'Calcium homeostasis', J01: 'Antibacterials', J02: 'Antimycotics', J04: 'Antimycobacterials',
+    J05: 'Antivirals', J06: 'Immune sera and immunoglobulins', J07: 'Vaccines', L01: 'Antineoplastic agents',
+    L02: 'Endocrine therapy', L03: 'Immunostimulants', L04: 'Immunosuppressants', M01: 'NSAID', M03: 'Muscle relaxants',
+    M04: 'Antigout preparations', M05: 'Drugs for bone diseases', N01: 'Anesthetics', N02: 'Analgesics', N03: 'Antiepileptics',
+    N04: 'Anti-parkinson drugs', N05: 'Psycholeptics', N06: 'Psychoanaleptics', N07: 'Other nervous system drugs',
+    P01: 'Antiprotozoals', P02: 'Anthelmintics', R01: 'Nasal preparations', R03: 'Obstructive airway',
+    R05: 'Cough and cold preparations', R06: 'Antihistamines', S01: 'Ophthalmologicals', V03: 'All other therapeutic products',
+    V04: 'Diagnostic agents', V08: 'Contrast Media',
   };
 
-  // The class a drug is counted under: HIS 藥理分類名稱, else ATC level 2,
-  // else "Unclassified" (listed on the page so it can be checked).
-  function classOf(item) {
-    const name = String(item.drugClass || '').trim();
-    if (name) return { name, from: 'HIS' };
-    const atc2 = String(item.atc || '').trim().toUpperCase().slice(0, 3);
-    if (ATC2[atc2]) return { name: ATC2[atc2], from: 'ATC' };
-    return { name: 'Unclassified', from: '' };
+  // The class a row is counted under: ATC level 2 (M01 = "NSAID"). A row
+  // without ATC counts in the total but not in the class chart.
+  function classOf(r) {
+    const atc2 = String(r.atc || '').trim().toUpperCase().slice(0, 3);
+    if (!/^[A-Z]\d\d$/.test(atc2)) return '';
+    return ATC2[atc2] || atc2;
   }
 
   // NSAIDs by ingredient, from the ATC code (brands, strengths and routes
   // of one ingredient share it).
   const NSAID_ATC = {
-    M01AB01: 'Indomethacin', M01AB05: 'Diclofenac', M01AB08: 'Etodolac', M01AB15: 'Ketorolac',
-    M01AB16: 'Aceclofenac', M01AB55: 'Diclofenac', M01AC01: 'Piroxicam', M01AC02: 'Tenoxicam',
-    M01AC06: 'Meloxicam', M01AE01: 'Ibuprofen', M01AE02: 'Naproxen', M01AE03: 'Ketoprofen',
-    M01AE09: 'Flurbiprofen', M01AE14: 'Dexibuprofen', M01AE17: 'Dexketoprofen', M01AE51: 'Ibuprofen',
+    M01AB01: 'Indomethacin', M01AB02: 'Sulindac', M01AB05: 'Diclofenac', M01AB08: 'Etodolac', M01AB15: 'Ketorolac',
+    M01AB16: 'Aceclofenac', M01AB55: 'Diclofenac', M01AC01: 'Piroxicam', M01AC02: 'Tenoxicam', M01AC05: 'Lornoxicam',
+    M01AC06: 'Meloxicam', M01AE01: 'Ibuprofen', M01AE02: 'Naproxen', M01AE03: 'Ketoprofen', M01AE09: 'Flurbiprofen',
+    M01AE11: 'Tiaprofenic acid', M01AE14: 'Dexibuprofen', M01AE17: 'Dexketoprofen', M01AE51: 'Ibuprofen',
     M01AG01: 'Mefenamic acid', M01AG02: 'Tolfenamic acid', M01AH01: 'Celecoxib', M01AH04: 'Parecoxib',
     M01AH05: 'Etoricoxib', M01AX01: 'Nabumetone', M01AX17: 'Nimesulide',
   };
-  const isNsaid = item => /^M01A/i.test(item.atc || '') || /NSAID|non-?steroid/i.test(item.drugClass || '');
-  function nsaidName(item) {
-    const atc = String(item.atc || '').toUpperCase();
+  const isNsaid = r => /^M01A/i.test(r.atc || '');
+  function nsaidName(r) {
+    const atc = String(r.atc || '').toUpperCase();
     if (NSAID_ATC[atc]) return NSAID_ATC[atc];
     // Unknown code: the drug's first word ("Voren 25 mg" → "Voren").
-    const word = (String(item.drug || '').match(/[A-Za-z][A-Za-z-]+/) || [atc || 'Unknown'])[0];
+    const word = (String(r.drug || '').match(/[A-Za-z][A-Za-z-]+/) || [atc || 'Unknown'])[0];
     return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
   }
 
-  // Antibiotics by group, from ATC J01.
+  // Antibiotics by group, from ATC J01 level 3.
   const ANTIBIOTIC_GROUPS = [
     ['J01C', 'Penicillins'], ['J01D', 'Other beta-lactams'], ['J01M', 'Quinolone'], ['J01A', 'Tetracyclines'],
     ['J01F', 'Macrolides'], ['J01E', 'Sulfonamides'],
   ];
-  const isAntibiotic = item => /^J01/i.test(item.atc || '');
-  function antibioticGroup(item) {
-    const atc = String(item.atc || '').toUpperCase();
+  const isAntibiotic = r => /^J01/i.test(r.atc || '');
+  function antibioticGroup(r) {
+    const atc = String(r.atc || '').toUpperCase();
     const hit = ANTIBIOTIC_GROUPS.find(([prefix]) => atc.startsWith(prefix));
     return hit ? hit[1] : 'Others';
   }
 
   // ---- counting ----
 
-  // Counts of `keysOf(case)` (each key once per case), largest first.
-  function tally(cases, keysOf) {
+  // Counts by name, largest first.
+  function tally(rows, keyOf) {
     const counts = new Map();
-    cases.forEach(c => new Set(keysOf(c)).forEach(k => counts.set(k, (counts.get(k) || 0) + 1)));
+    rows.forEach(r => { const k = keyOf(r); if (k) counts.set(k, (counts.get(k) || 0) + 1); });
     return [...counts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
   }
 
+  // Months with adverse-reaction rows, oldest first.
+  const monthsOf = rows => [...new Set(rows.filter(isAdr).map(r => monthLabel(r.edited)))].sort((a, b) => monthNum(a) - monthNum(b));
+
   // Everything the agenda needs for months `from`..`to` ("2026/8".."2026/11").
-  function summarize({ rows, cases }, from, to) {
-    const inPeriod = d => monthNum(monthLabel(d)) >= monthNum(from) && monthNum(monthLabel(d)) <= monthNum(to);
-    const periodCases = cases.filter(c => inPeriod(c.date));
-    const periodRows = rows.filter(r => inPeriod(r.date));
-    const byMonth = tally(periodCases, c => [monthLabel(c.date)]).sort((a, b) => monthNum(a.name) - monthNum(b.name));
-    const rowsByMonth = new Map(tally(periodRows.map(r => ({ items: [r], date: r.date })), c => [monthLabel(c.date)]).map(x => [x.name, x.n]));
-    const unclassified = [];
-    periodCases.forEach(c => c.items.forEach(item => {
-      if (classOf(item).name === 'Unclassified') unclassified.push({ month: monthLabel(c.date), drug: item.drug, atc: item.atc || '' });
-    }));
+  // Each HIS row (one drug of one reaction) is one 件, as on past agendas.
+  function summarize({ rows }, from, to) {
+    const inPeriod = r => monthNum(monthLabel(r.edited)) >= monthNum(from) && monthNum(monthLabel(r.edited)) <= monthNum(to);
+    const all = rows.filter(inPeriod);
+    const adr = all.filter(isAdr);
+    const unknown = tally(adr.filter(r => classOf(r) && !ATC2[String(r.atc).toUpperCase().slice(0, 3)]), r => `${String(r.atc).toUpperCase().slice(0, 3)}（${r.drug}）`);
     return {
       from, to,
-      cases: periodCases.length,
-      rows: periodRows.length,
-      byMonth: byMonth.map(m => Object.assign(m, { rows: rowsByMonth.get(m.name) || 0 })),
-      classes: tally(periodCases, c => c.items.map(i => classOf(i).name)),
-      fromAtc: [...new Set(periodCases.flatMap(c => c.items).filter(i => classOf(i).from === 'ATC').map(i => `${i.drug}（${i.atc}）→ ${classOf(i).name}`))],
-      unclassified,
-      nsaid: tally(periodCases, c => c.items.filter(isNsaid).map(nsaidName)),
-      nsaidCases: periodCases.filter(c => c.items.some(isNsaid)).length,
-      antibiotics: tally(periodCases, c => c.items.filter(isAntibiotic).map(antibioticGroup)),
-      antibioticCases: periodCases.filter(c => c.items.some(isAntibiotic)).length,
+      cases: adr.length,
+      allergies: all.length - adr.length,
+      byMonth: tally(adr, r => monthLabel(r.edited)).sort((a, b) => monthNum(a.name) - monthNum(b.name)),
+      classes: tally(adr, classOf),
+      noAtc: tally(adr.filter(r => !classOf(r)), r => r.drug || r.drugCode || '（沒有藥名）').map(x => `${x.name}　${x.n} 件`),
+      unknown: unknown.map(u => `${u.name}　${u.n} 件`),
+      nsaid: tally(adr.filter(isNsaid), nsaidName),
+      nsaidCases: adr.filter(isNsaid).length,
+      antibiotics: tally(adr.filter(isAntibiotic), antibioticGroup),
+      antibioticCases: adr.filter(isAntibiotic).length,
     };
   }
 
@@ -152,7 +164,7 @@
   const pct = (k, n) => `${Math.round((k / n) * 100)}%`;
   function agendaText(s) {
     const lines = [`本會期院內通報 ADR 件數共 **${s.cases}** 件 (${roc(s.from)}至${roc(s.to)})`];
-    const cls = s.classes.filter(c => c.name !== 'Unclassified');
+    const cls = s.classes;
     if (cls.length) {
       lines.push(`按藥理分類：以**${cls[0].name}**最多，共 **${cls[0].n}** 件` +
         (cls[1] ? `；${cls[1].name} 次之，共 **${cls[1].n}** 件。` : '。'));
@@ -178,22 +190,23 @@
 
   // ---- written-up cases: Naranjo and Hartwig ----
 
-  // Naranjo groups from the numeric score (the forms' own label is sometimes wrong).
+  // Naranjo groups from the numeric score (the forms' own label is sometimes
+  // wrong). A blank score, or 0 with every item left blank, is 未評估.
   function naranjoBreakdown(forms) {
-    const groups = [['確定 (≥9)', s => s >= 9], ['極可能 (5–8)', s => s >= 5 && s <= 8], ['可能 (1–4)', s => s >= 1 && s <= 4], ['懷疑 (≤0)', s => s <= 0]];
-    const scored = forms.map(f => Number((String(f.naranjoScore).match(/-?\d+/) || [])[0])).filter(n => !isNaN(n));
+    const groups = [['確定 (≥9)', s => s >= 9], ['極可能 (5–8)', s => s >= 5 && s <= 8], ['可能 (1–4)', s => s >= 1 && s <= 4], ['懷疑 (<0)', s => s < 0]];
+    const scores = forms.map(f => Number((String(f.naranjoScore == null ? '' : f.naranjoScore).match(/-?\d+/) || [])[0]));
+    const scored = scores.filter(n => !isNaN(n) && n !== 0);
+    const out = groups.map(([name, test]) => ({ name, n: scored.filter(test).length }));
+    out.push({ name: '未評估', n: forms.length - scored.length });
     return {
-      scored: scored.length,
+      total: forms.length,
       unscored: forms.length - scored.length,
-      groups: groups.map(([name, test]) => {
-        const n = scored.filter(test).length;
-        return { name, n, pct: scored.length ? pct(n, scored.length) : '–' };
-      }),
+      groups: out.map(g => Object.assign(g, { pct: forms.length ? pct(g.n, forms.length) : '–' })),
     };
   }
 
   const api = {
-    combine, summarize, classOf, nsaidName, isNsaid, antibioticGroup, isAntibiotic, monthLabel,
+    combine, summarize, classOf, nsaidName, isNsaid, antibioticGroup, isAntibiotic, isAdr, monthLabel, monthsOf,
     SEED, trendText, parseTrend, trendWindow, agendaText, countsTsv, naranjoBreakdown, roc,
   };
   if (inNode) module.exports = api;

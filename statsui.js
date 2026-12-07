@@ -1,4 +1,4 @@
-// 例會統計 page: the full HIS ADR export of a period (pasted or picked files)
+// 例會統計 page: the HIS list 藥物過敏明細 found in the ADR folder (or picked)
 // → case counts, four charts with PNG downloads and the agenda text. The
 // monthly trend is kept in ADR例會統計.json in the ADR folder (or in this
 // browser when there is no folder), so each meeting only adds its own months.
@@ -39,8 +39,14 @@
 
   function textOf(bytes, name) {
     if (/\.(xlsx?|ods)$/i.test(name)) {
-      const wb = XLSX.read(bytes, { type: 'array' });
-      return wb.SheetNames.map(n => XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: '\t', blankrows: false })).join('\n');
+      // Real dates as yyyy/mm/dd hh:mm:ss, whatever format the cell shows.
+      const wb = XLSX.read(bytes, { type: 'array', cellDates: true });
+      const two = n => String(n).padStart(2, '0');
+      const cell = v => v instanceof Date
+        ? `${v.getFullYear()}/${two(v.getMonth() + 1)}/${two(v.getDate())} ${two(v.getHours())}:${two(v.getMinutes())}:${two(Math.round(v.getSeconds() + v.getMilliseconds() / 1000) % 60)}`
+        : String(v).replace(/[\t\r]/g, ' ');
+      return wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false })
+        .map(r => r.map(cell).join('\t')).join('\n')).join('\n');
     }
     const utf8 = new TextDecoder('utf-8').decode(bytes);
     if (!/�/.test(utf8)) return utf8;
@@ -54,28 +60,15 @@
   }
 
   function refresh() {
-    const list = $('sources');
-    list.replaceChildren(...sources.map((s, i) => {
-      const li = document.createElement('li');
-      li.textContent = s.name + ' ';
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'link';
-      b.textContent = '移除';
-      b.addEventListener('click', () => { sources.splice(i, 1); refresh(); });
-      li.append(b);
-      return li;
-    }));
     if (!sources.length) {
       data = null;
       $('results').hidden = true;
-      $('sourceStatus').textContent = '';
       return;
     }
     data = S.combine(sources.map(s => s.text));
-    const skipped = data.skipped.length ? `，${data.skipped.length} 列無法讀取（略過）` : '';
-    $('sourceStatus').textContent = `共 ${data.rows.length} 列（重複的已去除）、${data.cases.length} 件案例${skipped}`;
-    if (!data.cases.length) { $('results').hidden = true; return; }
+    const skipped = data.skipped.length ? `；${data.skipped.length} 列無法讀取（略過）` : '';
+    $('sourceStatus').textContent = `讀取：${sources.map(s => s.name).join('、')}${skipped}`;
+    if (!S.monthsOf(data.rows).length) { $('results').hidden = true; return; }
     fillPeriod();
     $('results').hidden = false;
     render();
@@ -83,17 +76,16 @@
 
   // Month pickers: every month in the data; default the last 4.
   function fillPeriod() {
-    const nums = data.cases.map(c => monthNum(S.monthLabel(c.date)));
+    const nums = S.monthsOf(data.rows).map(monthNum);
     const lo = Math.min(...nums);
     const hi = Math.max(...nums);
-    const keep = [$('fromMonth').value, $('toMonth').value];
     const opts = [];
     for (let n = lo; n <= hi; n++) opts.push(labelOf(n));
     for (const id of ['fromMonth', 'toMonth']) {
       $(id).replaceChildren(...opts.map(o => new Option(o, o)));
     }
-    $('fromMonth').value = opts.includes(keep[0]) ? keep[0] : labelOf(Math.max(lo, hi - 3));
-    $('toMonth').value = opts.includes(keep[1]) ? keep[1] : labelOf(hi);
+    $('fromMonth').value = labelOf(Math.max(lo, hi - 3));
+    $('toMonth').value = labelOf(hi);
   }
 
   // ---- results ----
@@ -104,12 +96,12 @@
     if (monthNum(from) > monthNum(to)) { [from, to] = [to, from]; }
     summary = S.summarize(data, from, to);
     $('statCases').textContent = summary.cases;
-    $('statRows').textContent = summary.rows;
+    $('statRows').textContent = summary.allergies;
     $('statNsaid').textContent = summary.nsaidCases;
     $('statAb').textContent = summary.antibioticCases;
     $('monthRows').replaceChildren(...summary.byMonth.map(m => {
       const tr = document.createElement('tr');
-      for (const v of [m.name, m.n, m.rows]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      for (const v of [m.name, m.n]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       return tr;
     }));
     $('agenda').textContent = S.agendaText(summary);
@@ -151,8 +143,8 @@
       d.append(s, ul);
       box.append(d);
     };
-    add('沒有藥理分類、也沒有可用 ATC 的藥品（算在 Unclassified，請確認）', [...summary.unclassified.reduce((m, u) => { const k = u.drug + (u.atc ? '（' + u.atc + '）' : ''); return m.set(k, (m.get(k) || 0) + 1); }, new Map())].map(([k, n]) => `${k}　${n} 件`));
-    add('HIS 沒有藥理分類、改用 ATC 分類的藥品', summary.fromAtc);
+    add('沒有 ATC 的藥品（算在總件數，不在分類圖）', summary.noAtc);
+    add('不在分類名稱表的 ATC（圖上顯示代碼）', summary.unknown);
   }
 
   // ---- charts (canvas, plain spreadsheet style) ----
@@ -386,8 +378,7 @@
     const nar = S.naranjoBreakdown(inPeriod);
     const hartwig = inPeriod.filter(f => F.hartwigLevel(f.hartwig) >= 4).length;
     const p = document.createElement('p');
-    p.textContent = `本期已撰寫 ${inPeriod.length} 件（識別碼 ${lo}–${hi}）；Hartwig ≥4 級 ${hartwig} 件` +
-      (nar.unscored ? `；${nar.unscored} 件沒有 Naranjo 分數` : '') + '。';
+    p.textContent = `本期已撰寫 ${inPeriod.length} 件（識別碼 ${lo}–${hi}）；表單記錄 Hartwig ≥4 級 ${hartwig} 件。`;
     const table = document.createElement('table');
     table.className = 'st-months';
     table.innerHTML = '<thead><tr><th>Naranjo</th><th>件數</th><th>%</th></tr></thead>';
@@ -463,20 +454,16 @@
 
   // ---- wiring ----
 
-  $('addBtn').addEventListener('click', () => {
-    const text = $('paste').value;
-    if (!text.trim()) return;
-    addSource(`貼上 ${sources.length + 1}`, text);
-    $('paste').value = '';
-  });
   $('fileInput').addEventListener('change', async e => {
     for (const f of [...e.target.files]) {
-      try { addSource(f.name, textOf(await bytesOf(f), f.name)); }
+      try {
+        const text = textOf(await bytesOf(f), f.name);
+        if (isHisText(text)) addSource(f.name, text); else toast(`${f.name} 不是 HIS 清單`);
+      }
       catch (err) { toast(`${f.name} 無法讀取：${err.message}`); }
     }
     e.target.value = '';
   });
-  $('clearBtn').addEventListener('click', () => { sources.length = 0; refresh(); });
   $('fromMonth').addEventListener('change', render);
   $('toMonth').addEventListener('change', render);
   $('copyAgenda').addEventListener('click', () => copyText($('agenda').textContent));
@@ -486,9 +473,45 @@
   $('addMonths').addEventListener('click', addPeriodMonths);
   $('trend').addEventListener('change', () => { trend = S.parseTrend($('trend').value); if (summary) drawCharts(); });
 
+  // The HIS list (藥物過敏明細) saved in the ADR folder or one of its folders,
+  // e.g. ADR\20261224_ADR_meeting\藥物過敏明細.xlsx: any spreadsheet or text
+  // file with the HIS header (病歷號 … 是否過敏 / ATC …).
+  const isHisText = text => /病歷號/.test(text) && /(^|\t)\s*(是否過敏|ATC)\s*(\t|$)/m.test(text);
+  async function loadFolderLists() {
+    $('sourceStatus').textContent = '讀取 ADR 資料夾…';
+    // One list is often saved as .xlsx and .txt too: read one copy of each name.
+    const RANK = { xlsx: 0, xls: 1, txt: 2, tsv: 3, csv: 4 };
+    const scan = async (dir, prefix) => {
+      const pick = new Map();
+      for await (const name of dir.keys()) {
+        const m = name.match(/^(.*)\.(xlsx?|txt|tsv|csv)$/i);
+        if (!m || /^~\$/.test(name) || /通報表|^ADR通報\.xlsx$/i.test(name)) continue;
+        const old = pick.get(m[1]);
+        if (!old || RANK[m[2].toLowerCase()] < RANK[old.match(/\.(\w+)$/)[1].toLowerCase()]) pick.set(m[1], name);
+      }
+      for (const name of pick.values()) {
+        try {
+          const text = textOf(await bytesOf(await (await dir.getFileHandle(name)).getFile()), name);
+          if (isHisText(text)) sources.push({ name: prefix + name, text });
+        } catch (e) { /* not readable */ }
+      }
+    };
+    await scan(folder, '');
+    for await (const name of folder.keys()) {
+      if (/\.[a-z0-9]{2,5}$/i.test(name) || /^(ADR_cards|backups|\.git)$/i.test(name)) continue;
+      let dir = null;
+      try { dir = await folder.getDirectoryHandle(name); } catch (e) { continue; }
+      await scan(dir, name + '\\');
+    }
+    if (sources.length) refresh();
+    else $('sourceStatus').textContent = 'ADR 資料夾裡沒有找到 HIS 清單（藥物過敏明細）。可按「選擇檔案」。';
+  }
+
   (async () => {
     folder = window.ADRLocal ? await window.ADRLocal.detect() : null;
     await loadTrend();
+    if (folder) await loadFolderLists().catch(e => { $('sourceStatus').textContent = '讀取失敗：' + e.message; });
+    else $('sourceStatus').textContent = '沒有連到 ADR 資料夾：請按「選擇檔案」選取藥物過敏明細。';
     if (folder) loadForms().catch(() => { forms = []; showWritten(); });
   })();
 })();

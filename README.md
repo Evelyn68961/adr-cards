@@ -242,22 +242,20 @@ the TFDA helper or this page has read them (kept on this PC).
 
 ## 例會統計 (`stats.html`): counts and charts for the agenda
 
-1. In HIS, list **all** ADR records of the period (not only the written-up ones) and paste them, or
-   pick the exported .xls/.xlsx/.txt files. Several pastes or files may overlap: each HIS row counts
-   once. A record's month is its 得知日期 (登記日, else 最後異動時間; an old 登記日 is ignored).
-2. The period defaults to the last 4 months found. The page shows the case count (same 病歷號 +
-   得知日期 + 症狀 = one case, as on the cards) and the raw HIS row count, per month.
-3. **議程文字** (copy button) and **複製分類件數表** (TSV of the class / NSAID / antibiotic counts),
-   with no names or 病歷號.
-4. Four charts, each with **下載 PNG**: the monthly trend (`2025-2026年通報數`), 藥品不良反應 (HIS
-   藥理分類名稱; empty → ATC level 2; else Unclassified, listed for checking), NSAID by ingredient
-   (ATC, brands merged) and antibiotics by ATC group (J01C/J01D/J01M/J01A/J01F/J01E/Others).
-   A case with several drugs counts once in the total but once per class in the class chart.
+1. Save the HIS list 藥物過敏明細 (17 columns: 病歷號 … ATC … 是否過敏 … 最後異動時間) anywhere in the
+   ADR folder or one of its folders, e.g. `20261224_ADR_meeting\藥物過敏明細.xlsx`. The page finds it
+   when it opens (one copy per name: .xlsx before .xls before .txt); without the helper, pick it.
+   Several lists may overlap: a row listed in two files counts once.
+2. Counted like past agendas: only 是否過敏 `0_藥物不良反應` (not `1_藥物過敏`), each row (one drug)
+   is one 件, month = 最後異動時間. The period defaults to the last 4 months in the list.
+3. **議程文字** (copy button) and **複製分類件數表** (TSV), with no names or 病歷號.
+4. Four charts, each with **下載 PNG**: the monthly trend (`2025-2026年通報數`), 藥品不良反應 (ATC
+   level 2, M01 = NSAID; rows without ATC count in the total only and are listed), NSAID by
+   ingredient (ATC, brands merged) and antibiotics by ATC group (J01C/J01D/J01M/J01A/J01F/J01E/Others).
 5. **每月件數**: the trend months (seeded from 第026次), one `yyyy/m N` per line. **把本期月份加入**
-   then **儲存** keeps them in `ADR例會統計.json` in the ADR folder (in the browser without the helper),
-   so the next meeting only pastes its own months.
-6. **已撰寫案例**: Naranjo groups by score (確定 ≥9 / 極可能 5–8 / 可能 1–4 / 懷疑 ≤0) and the
-   Hartwig ≥4 count, from the period's report forms (read from the ADR folder, or picked).
+   then **儲存** keeps them in `ADR例會統計.json` in the ADR folder.
+6. **已撰寫案例**: Naranjo groups by score (確定 ≥9 / 極可能 5–8 / 可能 1–4 / 懷疑 <0 / 未評估 for a
+   blank or 0 score) and the Hartwig ≥4 count recorded on the period's report forms.
 
 ## Checking cases on a phone (`cases.html`)
 

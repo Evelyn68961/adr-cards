@@ -22,11 +22,12 @@
     // For the meeting statistics (stats.js).
     atc: ['ATC'],
     drugClass: ['藥理分類名稱'],
+    allergy: ['是否過敏'],
   };
   const LAYOUTS = {
     // HIS export: 病歷號 姓名 藥碼 MDPNAME ATC 藥理分類 藥理分類名稱 嚴重程度 記錄來源
     //             是否過敏 登記日 症狀 疫苗接種日期 疫苗接種院所 最後異動者員編 最後異動者 最後異動時間
-    17: { chartNo: 0, name: 1, drugCode: 2, drug: 3, severity: 7, source: 8, symptom: 11, date: [10, 16], hisUserId: 14, hisUser: 15, atc: 4, drugClass: 6 },
+    17: { chartNo: 0, name: 1, drugCode: 2, drug: 3, severity: 7, source: 8, symptom: 11, date: [10, 16], hisUserId: 14, hisUser: 15, atc: 4, drugClass: 6, allergy: 9 },
     // Monthly Excel sheet: 識別碼 病歷號 姓名 藥碼 藥名 嚴重度 通報來源 症狀 得知日期
     9: { chartNo: 1, name: 2, drugCode: 3, drug: 4, severity: 5, source: 6, symptom: 7, date: [8] },
     // Same without 識別碼 (sheet rows from before the column was added)
@@ -181,6 +182,10 @@
         symptom: cleanSymptom(get('symptom')),
         atc: get('atc').toUpperCase(),
         drugClass: get('drugClass'),
+        // 0_藥物不良反應 or 1_藥物過敏 (allergy history): the meeting counts only the first.
+        allergy: get('allergy'),
+        // 最後異動時間 (the last date column): the month the meeting counts a record in.
+        edited: parseDate(cells[cols.date[cols.date.length - 1]]) || date,
       });
     });
     return { rows: groupCases(rows), skipped, rawRows: rows };
