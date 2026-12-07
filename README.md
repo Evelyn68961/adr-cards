@@ -17,7 +17,7 @@ folder built in, so nothing ever has to be linked or allowed.
   helper (no console window) and opens the tool in its own app window (Chrome or Edge `--app`,
   no tabs or address bar); if the helper is already running it just opens the window.
 - The pages are an installable app (`manifest.json`): Chrome's install icon in the address bar
-  adds it to the Start menu and taskbar, with 卡片列印, TFDA 通報小幫手 and 案例總覽 on its right-click
+  adds it to the Start menu and taskbar, with 卡片列印, TFDA 通報小幫手, 案例總覽 and 例會統計 on its right-click
   menu. The installed app still needs the helper running.
 - Optional: to have the helper always running, put a shortcut to
   `C:\Windows\pyw.exe "D:\Git\adr-cards\server.py" --no-browser` in the Windows Startup folder
@@ -239,6 +239,25 @@ On 案例總覽, for the meeting every 4 months (e.g. 08–11):
 
 Report forms are found by their columns (not the file name), and printed PDFs are included once
 the TFDA helper or this page has read them (kept on this PC).
+
+## 例會統計 (`stats.html`): counts and charts for the agenda
+
+1. In HIS, list **all** ADR records of the period (not only the written-up ones) and paste them, or
+   pick the exported .xls/.xlsx/.txt files. Several pastes or files may overlap: each HIS row counts
+   once. A record's month is its 得知日期 (登記日, else 最後異動時間; an old 登記日 is ignored).
+2. The period defaults to the last 4 months found. The page shows the case count (same 病歷號 +
+   得知日期 + 症狀 = one case, as on the cards) and the raw HIS row count, per month.
+3. **議程文字** (copy button) and **複製分類件數表** (TSV of the class / NSAID / antibiotic counts),
+   with no names or 病歷號.
+4. Four charts, each with **下載 PNG**: the monthly trend (`2025-2026年通報數`), 藥品不良反應 (HIS
+   藥理分類名稱; empty → ATC level 2; else Unclassified, listed for checking), NSAID by ingredient
+   (ATC, brands merged) and antibiotics by ATC group (J01C/J01D/J01M/J01A/J01F/J01E/Others).
+   A case with several drugs counts once in the total but once per class in the class chart.
+5. **每月件數**: the trend months (seeded from 第026次), one `yyyy/m N` per line. **把本期月份加入**
+   then **儲存** keeps them in `ADR例會統計.json` in the ADR folder (in the browser without the helper),
+   so the next meeting only pastes its own months.
+6. **已撰寫案例**: Naranjo groups by score (確定 ≥9 / 極可能 5–8 / 可能 1–4 / 懷疑 ≤0) and the
+   Hartwig ≥4 count, from the period's report forms (read from the ADR folder, or picked).
 
 ## Checking cases on a phone (`cases.html`)
 

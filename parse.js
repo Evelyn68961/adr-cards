@@ -19,11 +19,14 @@
     // Who keyed the reaction into HIS: the 通報者 on the meeting list.
     hisUser: ['最後異動者'],
     hisUserId: ['最後異動者員編'],
+    // For the meeting statistics (stats.js).
+    atc: ['ATC'],
+    drugClass: ['藥理分類名稱'],
   };
   const LAYOUTS = {
     // HIS export: 病歷號 姓名 藥碼 MDPNAME ATC 藥理分類 藥理分類名稱 嚴重程度 記錄來源
     //             是否過敏 登記日 症狀 疫苗接種日期 疫苗接種院所 最後異動者員編 最後異動者 最後異動時間
-    17: { chartNo: 0, name: 1, drugCode: 2, drug: 3, severity: 7, source: 8, symptom: 11, date: [10, 16], hisUserId: 14, hisUser: 15 },
+    17: { chartNo: 0, name: 1, drugCode: 2, drug: 3, severity: 7, source: 8, symptom: 11, date: [10, 16], hisUserId: 14, hisUser: 15, atc: 4, drugClass: 6 },
     // Monthly Excel sheet: 識別碼 病歷號 姓名 藥碼 藥名 嚴重度 通報來源 症狀 得知日期
     9: { chartNo: 1, name: 2, drugCode: 3, drug: 4, severity: 5, source: 6, symptom: 7, date: [8] },
     // Same without 識別碼 (sheet rows from before the column was added)
@@ -176,9 +179,11 @@
         oldDate,
         drug: cleanDrug(get('drug')),
         symptom: cleanSymptom(get('symptom')),
+        atc: get('atc').toUpperCase(),
+        drugClass: get('drugClass'),
       });
     });
-    return { rows: groupCases(rows), skipped };
+    return { rows: groupCases(rows), skipped, rawRows: rows };
   }
 
   // HIS lists one row per suspected drug. Rows for the same patient, 得知日期
@@ -190,8 +195,11 @@
     rows.forEach(r => {
       const key = [r.chartNo, formatDateTime(r.date), r.symptom].join('|');
       const c = cases.get(key);
-      if (!c) { cases.set(key, Object.assign({}, r)); return; }
+      // Each drug of the case, as HIS gave it (the statistics count by class).
+      const item = { drugCode: r.drugCode, drug: r.drug, atc: r.atc, drugClass: r.drugClass };
+      if (!c) { cases.set(key, Object.assign({}, r, { items: [item] })); return; }
       if (splitCodes(c.drugCode).includes(String(r.drugCode).trim().toUpperCase())) return;
+      c.items.push(item);
       const join = (a, b) => [a, b].filter(Boolean).join(DRUG_SEP);
       c.drugCode = join(c.drugCode, r.drugCode);
       c.drugRaw = join(c.drugRaw, r.drugRaw);
@@ -259,7 +267,7 @@
 
   const api = {
     parseDate, cleanDrug, cleanSymptom, formatDate, formatDateTime, monthKey, sheetName,
-    parseText, assignIds, SHEET_HEADER, sheetRow, rowKey, toTsv, splitCodes,
+    parseText, groupCases, assignIds, SHEET_HEADER, sheetRow, rowKey, toTsv, splitCodes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ADRParse = api;

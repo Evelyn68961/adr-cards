@@ -382,3 +382,21 @@ button:disabled { opacity: .4; cursor: default; }
 .ov-meeting .hint a { color: var(--accent); font-weight: 600; }
 
 .tfda-day { width: 8em; font: inherit; padding: 3px 6px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); }
+
+/* 例會統計 */
+.statspage textarea#paste { min-height: 120px; }
+.st-sources { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+.st-sources button.link { border: 0; background: none; color: var(--accent); padding: 0 4px; cursor: pointer; text-decoration: underline; }
+.st-h { font-size: 1.05rem; margin: 20px 0 6px; }
+.st-agenda { white-space: pre-wrap; background: var(--bg, #f4f5f7); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font: inherit; margin: 0 0 8px; }
+.st-months { border-collapse: collapse; }
+.st-months th, .st-months td { border: 1px solid var(--border); padding: 4px 12px; text-align: right; }
+.st-months th:first-child, .st-months td:first-child { text-align: left; }
+.st-charts { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.st-charts figure { margin: 0; }
+.st-charts canvas { display: block; border: 1px solid var(--border); border-radius: 6px; height: auto; }
+.st-charts figcaption { margin-top: 4px; }
+.st-check { margin-top: 8px; }
+.st-check summary { cursor: pointer; color: var(--warn-text, #8a5a00); }
+.st-trend { min-height: 220px; font-family: ui-monospace, Consolas, monospace; }
+.statspage .file-btn.secondary { border-color: var(--border); color: var(--text); }

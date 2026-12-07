@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADR 例會統計</title>
+  <link rel="icon" type="image/svg+xml" href="favicon-overview.svg">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2f6f73">
+  <link rel="stylesheet" href="style.css?v=20261207">
+</head>
+<body class="statspage">
+  <header>
+    <nav class="nav"><a href="index.html">ADR 通報卡</a><a href="print.html">卡片列印</a><a href="tfda.html">TFDA 通報小幫手</a><a href="overview.html">案例總覽</a><span aria-current="page">例會統計</span></nav>
+    <h1>ADR 例會統計</h1>
+    <p class="privacy">資料只在這台電腦的瀏覽器中處理，不會上傳。圖表和文字不含姓名與病歷號。</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <span class="step">1. 從 HIS 複製這段期間的「全部」ADR 清單貼上（可分次貼、月份重疊沒關係）</span>
+      <textarea id="paste" spellcheck="false" placeholder="病歷號&#9;姓名&#9;藥碼&#9;MDPNAME&#9;ATC&#9;…&#9;最後異動時間"></textarea>
+      <div class="controls">
+        <button id="addBtn" type="button">加入</button>
+        <label class="file-btn">選擇檔案<input id="fileInput" type="file" accept=".xls,.xlsx,.txt,.tsv,.csv" multiple hidden></label>
+        <button id="clearBtn" type="button" class="secondary">全部清除</button>
+        <span id="sourceStatus" class="hint"></span>
+      </div>
+      <ul id="sources" class="st-sources"></ul>
+    </section>
+
+    <section id="results" class="panel" hidden>
+      <div class="step-row">
+        <span class="ov-period">
+          <label>從 <select id="fromMonth" aria-label="起始月份"></select></label>
+          <label>到 <select id="toMonth" aria-label="結束月份"></select></label>
+        </span>
+      </div>
+      <div class="stats">
+        <div class="stat stat-next"><span class="stat-label">通報件數（案例）</span><span id="statCases" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">HIS 原始列數</span><span id="statRows" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">NSAID 案例</span><span id="statNsaid" class="stat-value"></span></div>
+        <div class="stat"><span class="stat-label">抗生素案例</span><span id="statAb" class="stat-value"></span></div>
+      </div>
+      <p class="hint">「案例」：同病歷號、同得知日期、同症狀算一件（和通報卡相同）。「原始列數」：HIS 每個藥品一列。請對照過去的議程看用哪一個。</p>
+      <div class="table-wrap"><table class="st-months"><thead><tr><th>月份</th><th>案例</th><th>原始列數</th></tr></thead><tbody id="monthRows"></tbody></table></div>
+
+      <h2 class="st-h">議程文字</h2>
+      <pre id="agenda" class="st-agenda"></pre>
+      <div class="controls">
+        <button id="copyAgenda" type="button">複製議程文字</button>
+        <button id="copyTable" type="button" class="secondary">複製分類件數表</button>
+      </div>
+
+      <h2 class="st-h">圖表</h2>
+      <div class="st-charts">
+        <figure><canvas id="chartTrend"></canvas><figcaption><button type="button" class="secondary" data-png="chartTrend">下載 PNG</button></figcaption></figure>
+        <figure><canvas id="chartClass"></canvas><figcaption><button type="button" class="secondary" data-png="chartClass">下載 PNG</button></figcaption></figure>
+        <figure><canvas id="chartNsaid"></canvas><figcaption><button type="button" class="secondary" data-png="chartNsaid">下載 PNG</button></figcaption></figure>
+        <figure><canvas id="chartAb"></canvas><figcaption><button type="button" class="secondary" data-png="chartAb">下載 PNG</button></figcaption></figure>
+      </div>
+      <p class="hint">一件案例有多個藥品時：總件數只算一次，藥理分類圖則每個分類各算一次（所以分類加總可能大於總件數）。NSAID 依成分合併不同廠牌、劑量、劑型；抗生素依 ATC 分組（J01C 盤尼西林、J01D 其他 β-lactam、J01M Quinolone、J01A Tetracycline、J01F Macrolide、J01E Sulfonamide，其餘為 Others）。</p>
+      <div id="checks"></div>
+
+      <h2 class="st-h">已撰寫案例（通報表）</h2>
+      <div id="written" class="hint">讀取中…</div>
+    </section>
+
+    <section class="panel">
+      <details id="trendBox">
+        <summary class="step">每月件數（趨勢圖用）</summary>
+        <p class="hint">過去的月份來自上次議程；每行「年/月 件數」，可直接修改。按「把本期月份加入」會用上面讀到的案例數更新本期各月。存在 ADR 資料夾的 ADR例會統計.json，下次只要貼新的月份。</p>
+        <textarea id="trend" spellcheck="false" class="st-trend"></textarea>
+        <div class="controls">
+          <button id="addMonths" type="button" class="secondary">把本期月份加入</button>
+          <button id="saveTrend" type="button">儲存</button>
+          <span id="trendStatus" class="hint"></span>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="lib/xlsx.full.min.js?v=20261030"></script>
+  <script src="dropdown.js?v=20261110b"></script>
+  <script src="local.js?v=20261128e"></script>
+  <script src="parse.js?v=20261207"></script>
+  <script src="forms.js?v=20261127c"></script>
+  <script src="pdfform.js?v=20261128c"></script>
+  <script src="stats.js?v=20261207"></script>
+  <script src="statsui.js?v=20261207"></script>
+</body>
+</html>
