@@ -3,6 +3,13 @@
 Newest first. Each entry has a number; act on entries newer than the last one you handled,
 then reply with SendMessage to adr-card (session_01DtAW5YFXw4i7xmXk5WALwj) and say which number you handled.
 
+## 6 — 2026-12-21
+Pushed to main: forms now take the card's 識別碼 (ADR通報.xlsx) by 病歷號 when the typed number is not
+one of that patient's card numbers (only card, else same month, else same 得知日期); the heading says
+「表單上是 …，依通報卡更正」. Hand corrections (entry 5) still win. Verify with entry 5, HEADLESS on a
+COPY (own port): in 115/12 the duplicate 1151201 should be gone without any hand fix. Reply with
+SendMessage: which forms changed number, and any that look wrong.
+
 ## 5 — 2026-12-21
 Pushed 6da2cb6 to main: TFDA 通報小幫手 has 修改識別碼 next to the case number (for forms typed with
 the wrong 識別碼, e.g. two 1151201 in 115/12). Saved in ADR識別碼修正.json ("<form id>|<病歷號>" → id);
