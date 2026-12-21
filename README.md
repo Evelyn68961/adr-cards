@@ -169,6 +169,10 @@ For entering finished report forms into the TFDA online ADR form.
   cases are listed. Example and blank forms (範例, 空白) are skipped.
 - **上傳通報表** picks exports from anywhere: they are read at once and, with the desktop helper,
   saved into the ADR folder (replacing a file of the same name) so the page keeps reading them.
+- A form typed with the wrong 識別碼 (two forms both 1151201, flagged 識別碼重複): open the case and
+  press **修改識別碼** next to the number, type the right one and **儲存**. The correction is kept in
+  `ADR識別碼修正.json` in the ADR folder (by the form's own number + 病歷號), and 案例總覽 and 例會統計
+  use it too. Typing the form's own number again removes the correction.
 - Pick a month and a case. The case is laid out in the TFDA tabs (General, Patient, Reaction 1/2,
   Drug, Upload). Click any value to copy it; choices show the option to click on TFDA, mapped from
   the internal wording (e.g. 民眾 → 民眾或其他非醫療人員, 其他嚴重不良反應 →

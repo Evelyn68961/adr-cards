@@ -86,11 +86,25 @@
     return cases;
   }
 
+  // 識別碼 typed wrong on a form, corrected by hand on the TFDA page:
+  // "<識別碼 on the form>|<病歷號>" -> the right 識別碼 (see idfix.js).
+  let idFixes = {};
+  const fixKey = c => (c.origId || c.id) + '|' + c.chartNo;
+  function setIdFixes(map) { idFixes = Object.assign({}, map); }
+  // Sets c.id from the corrections (c.origId keeps what the form says).
+  function applyIdFixes(cases, fixes = idFixes) {
+    for (const c of cases) {
+      if (!c.origId) c.origId = c.id;
+      c.id = fixes[fixKey(c)] || c.origId;
+    }
+    return cases;
+  }
+
   // The same case can be exported more than once (resubmitted, or an empty
   // draft); keep the most complete copy per 識別代碼 + 病歷號.
   function mergeCases(lists) {
     const best = new Map();
-    for (const c of [].concat(...lists)) {
+    for (const c of applyIdFixes([].concat(...lists))) {
       const key = c.id + '|' + c.chartNo;
       const prev = best.get(key);
       if (!prev || c.filled >= prev.filled) best.set(key, c);
@@ -387,7 +401,7 @@
   const monthOf = c => c.id.slice(0, 5);
 
   const api = {
-    readCases, mergeCases, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
+    readCases, mergeCases, setIdFixes, applyIdFixes, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
     pickOutcome, tfdaSections, attachmentContent, attachmentName, hasLabs, monthOf, isNone, hartwigLevel,
     SOURCES, SERIOUSNESS, OUTCOMES, AGE_KINDS, RECHALLENGE,
   };

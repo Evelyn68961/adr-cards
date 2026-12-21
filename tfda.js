@@ -49,6 +49,7 @@
     try { localStorage.setItem(DONE_KEY, JSON.stringify([...done])); } catch (e) { /* per-browser convenience only */ }
   }
   const caseKey = c => c.id + '|' + c.chartNo;
+  let last = { lists: [], lines: [] };   // what was read, to merge again after a 識別碼 fix
 
   function el(tag, attrs = {}, ...children) {
     const e = document.createElement(tag);
@@ -246,14 +247,16 @@
         return;
       }
       const token = ++loadToken;
+      await window.ADRIdFix.load(folder);
       const { lists, lines } = await loadFromFolder((l, ln, note) => {
-        if (token === loadToken) setCases(F.mergeCases(l), ln, note);
+        if (token === loadToken) { last = { lists: l, lines: ln }; setCases(F.mergeCases(l), ln, note); }
       });
       if (token !== loadToken) return;
       if (!lines.length) {
         showSource(['ADR 資料夾和 ADR_yyyMM 月份資料夾裡找不到通報表 Excel。請按「上傳通報表」選取匯出的檔案。']);
         return;
       }
+      last = { lists, lines };
       setCases(F.mergeCases(lists), lines);
       keepPdfDates();
     } catch (e) {
@@ -286,6 +289,7 @@
   // reading the latest export from there.
   async function loadPicked(files) {
     showSource(['讀取中…']);
+    await window.ADRIdFix.load(folder);
     const lists = [];
     const lines = [];
     const saved = [];
@@ -309,8 +313,10 @@
     if (saved.length) {
       // Read the whole folder again, so older exports there are merged too.
       const { lists: all, lines: folderLines } = await loadFromFolder();
+      last = { lists: all, lines: folderLines };
       setCases(F.mergeCases(all), folderLines, `已存進 ADR 資料夾：${saved.join('、')}`);
     } else {
+      last = { lists, lines };
       setCases(F.mergeCases(lists), lines);
     }
   }
@@ -526,7 +532,7 @@
     const view = $('caseView');
     view.replaceChildren(
       el('div', { class: 'panel case-head' },
-        el('h2', {}, `${c.id}　${c.chartNo}`),
+        idEditor(c),
         el('span', { class: 'hint' }, `撰寫：${c.trainee || c.reporter || '—'}`),
         el('span', { class: 'actions' },
           el('button', { type: 'button', onclick: async () => { await makeAttachments([c]); select(c); } }, '檢驗資料 PDF'),
@@ -542,6 +548,45 @@
         el('div', { class: 'tf-grid' }, ...s.fields.map(f => field(f))))));
     view.hidden = false;
     renderListMarks();
+  }
+
+  // The 識別碼 with a 修改 button: a form typed with the wrong number (e.g.
+  // two forms both 1151201) can be given the right one. Saved for every page.
+  function idEditor(c) {
+    const wrapBox = el('h2', { class: 'id-edit' });
+    const show = () => wrapBox.replaceChildren(
+      `${c.id}　${c.chartNo}`,
+      c.origId && c.origId !== c.id ? el('span', { class: 'hint id-orig' }, `（表單上是 ${c.origId}）`) : null,
+      el('button', { type: 'button', class: 'secondary id-btn', onclick: edit }, '修改識別碼'));
+    const edit = () => {
+      const input = el('input', { class: 'id-input', value: c.id, inputmode: 'numeric', maxlength: '7', autocomplete: 'off', 'aria-label': '識別碼' });
+      const save = async () => {
+        const id = input.value.normalize('NFKC').replace(/\s+/g, '');
+        if (!/^\d{7}$/.test(id)) { toast('識別碼是 7 位數字，例如 1151204'); input.focus(); return; }
+        try {
+          await window.ADRIdFix.set(folder, c, id);
+        } catch (e) { toast('存檔失敗：' + e.message); return; }
+        const chartNo = c.chartNo;
+        setCases(F.mergeCases(last.lists), last.lines, `已把識別碼改成 ${id}`);
+        const moved = cases.find(x => x.id === id && x.chartNo === chartNo);
+        if (moved) {
+          if (F.monthOf(moved) !== $('month').value) { $('month').value = F.monthOf(moved); renderList(); }
+          select(moved);
+        }
+        toast(folder ? '已存入 ADR識別碼修正.json' : '已存在這個瀏覽器');
+      };
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) save();
+        if (e.key === 'Escape') show();
+      });
+      wrapBox.replaceChildren(input, `　${c.chartNo}`,
+        el('button', { type: 'button', class: 'id-btn', onclick: save }, '儲存'),
+        el('button', { type: 'button', class: 'secondary id-btn', onclick: show }, '取消'));
+      input.focus();
+      input.select();
+    };
+    show();
+    return wrapBox;
   }
 
   function renderListMarks() {

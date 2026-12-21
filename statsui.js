@@ -319,6 +319,7 @@
   };
 
   async function loadForms() {
+    await window.ADRIdFix.load(folder);
     const found = [];
     const pdfs = [];
     const scan = async dir => {
@@ -348,6 +349,7 @@
   }
 
   async function pickForms(files) {
+    await window.ADRIdFix.load(folder);
     const found = [];
     for (const f of files) {
       const bytes = await bytesOf(f);

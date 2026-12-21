@@ -401,3 +401,9 @@ button:disabled { opacity: .4; cursor: default; }
 .st-trend { min-height: 220px; font-family: ui-monospace, Consolas, monospace; }
 .statspage .file-btn.secondary { border-color: var(--border); color: var(--text); }
 .st-exclude { display: block; margin-top: 10px; } .st-exclude input { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: 16em; }
+
+/* 識別碼 correction on the TFDA page */
+.id-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.id-edit .id-orig { font-size: .85rem; font-weight: normal; }
+.id-edit .id-btn { font-size: .85rem; padding: 3px 10px; }
+.id-edit .id-input { font: inherit; width: 6.5em; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 6px; }

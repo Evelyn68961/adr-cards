@@ -165,3 +165,18 @@ test('every case gets the attachment; a long 檢查描述 goes into it', () => {
   const short = Object.assign({}, base, { labs: '無', labNote: '胸部X光正常' });
   assert.equal(field(short, '檢驗說明').text, '胸部X光正常');
 });
+
+test('a 識別碼 typed wrong on a form can be corrected; merging keeps it', () => {
+  const head = ['時間戳記', '學員', '識別代碼 (請先詢問再填答)\r', '原通報單位識別代碼 (病歷號)\r', '不良反應症狀\r', '案件描述\r'];
+  // Two different patients both typed as 1151201.
+  const cases = () => F.readCases([head, ['x', '甲', '1151201', '000000001A', 'Rash', '描述'], ['x', '乙', '1151201', '000000002B', 'EPS', '描述']]);
+  F.setIdFixes({ '1151201|000000002B': '1151204' });
+  let merged = F.mergeCases([cases()]);
+  assert.deepEqual(merged.map(c => [c.id, c.origId]), [['1151201', '1151201'], ['1151204', '1151201']]);
+  // Merging again (the same objects) gives the same numbers; the key is the form's own number.
+  merged = F.mergeCases([merged]);
+  assert.deepEqual(merged.map(c => c.id), ['1151201', '1151204']);
+  assert.equal(F.fixKey(merged[1]), '1151201|000000002B');
+  F.setIdFixes({});
+  assert.deepEqual(F.mergeCases([merged]).map(c => c.id), ['1151201', '1151201']);
+});

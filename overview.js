@@ -109,6 +109,7 @@
   }
 
   async function loadPicked(files) {
+    await window.ADRIdFix.load(folder);
     const forms = [];
     const names = [];
     let book = null;
@@ -133,6 +134,7 @@
         $('sourceStatus').textContent = `請按「選擇檔案」，選取 ${WORKBOOK_NAME}（可同時選取「通報表」Excel）。`;
         return;
       }
+      await window.ADRIdFix.load(folder);
       const data = await loadFromFolder();
       const show = keepOrder => setData({ cases: data.cases, forms: F.mergeCases(data.forms), names: data.names }, keepOrder);
       show(resort);
