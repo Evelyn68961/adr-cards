@@ -554,10 +554,11 @@
   // two forms both 1151201) can be given the right one. Saved for every page.
   function idEditor(c) {
     const wrapBox = el('h2', { class: 'id-edit' });
-    const show = () => wrapBox.replaceChildren(
+    // replaceChildren would print a null as "null": leave it out.
+    const show = () => wrapBox.replaceChildren(...[
       `${c.id}　${c.chartNo}`,
       c.origId && c.origId !== c.id ? el('span', { class: 'hint id-orig' }, `（表單上是 ${c.origId}）`) : null,
-      el('button', { type: 'button', class: 'secondary id-btn', onclick: edit }, '修改識別碼'));
+      el('button', { type: 'button', class: 'secondary id-btn', onclick: edit }, '修改識別碼')].filter(Boolean));
     const edit = () => {
       const input = el('input', { class: 'id-input', value: c.id, inputmode: 'numeric', maxlength: '7', autocomplete: 'off', 'aria-label': '識別碼' });
       const save = async () => {
