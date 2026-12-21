@@ -114,6 +114,23 @@
       one(free.filter(b => days.includes(b.day))) || '';
   }
 
+  // Why a form's 識別碼 could not be checked against the cards, or '' when
+  // a card has this 識別碼 and 病歷號.
+  function cardProblem(c) {
+    if (!book.length) return '讀不到 ADR通報.xlsx 的通報卡，識別碼無法比對';
+    const chart = String(c.chartNo || '').trim().toUpperCase();
+    if (book.some(b => b.id === c.id && b.chartNo === chart)) return '';
+    // Months before the cards were kept in ADR通報.xlsx: nothing to compare.
+    if (!book.some(b => b.id.slice(0, 5) === c.id.slice(0, 5))) return '';
+    const mine = book.filter(b => b.chartNo === chart);
+    const same = book.filter(b => b.id === c.id);
+    const tail = v => '…' + String(v).slice(-4);
+    const parts = [];
+    parts.push(mine.length ? `通報卡上這位病人是 ${mine.map(b => b.id).join('、')}` : `通報卡（ADR通報.xlsx）裡沒有病歷號 ${c.chartNo} 的案例`);
+    if (same.length) parts.push(`通報卡的 ${c.id} 是另一位病人（病歷號 ${same.map(b => tail(b.chartNo)).join('、')}）`);
+    return parts.join('；');
+  }
+
   // Sets c.id (c.origId keeps what the form says; c.idFrom says why it changed).
   function applyIdFixes(cases, fixes = idFixes) {
     cases.forEach(c => { if (!c.origId) c.origId = c.id; });
@@ -428,7 +445,7 @@
   const monthOf = c => c.id.slice(0, 5);
 
   const api = {
-    readCases, mergeCases, setIdFixes, setBook, applyIdFixes, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
+    readCases, mergeCases, setIdFixes, setBook, applyIdFixes, cardProblem, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
     pickOutcome, tfdaSections, attachmentContent, attachmentName, hasLabs, monthOf, isNone, hartwigLevel,
     SOURCES, SERIOUSNESS, OUTCOMES, AGE_KINDS, RECHALLENGE,
   };

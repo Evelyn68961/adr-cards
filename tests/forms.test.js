@@ -204,3 +204,16 @@ test('a form whose 識別碼 is not the card\'s takes the card\'s number for tha
   F.setIdFixes({});
   F.setBook([]);
 });
+
+test('the page says why a form\'s 識別碼 does not match the cards', () => {
+  F.setBook([]);
+  assert.match(F.cardProblem({ id: '1151201', chartNo: '000000002B' }), /讀不到/);
+  F.setBook([{ id: '1151201', chartNo: '000000001A', day: '' }, { id: '1151203', chartNo: '000000003C', day: '' }]);
+  assert.equal(F.cardProblem({ id: '1151201', chartNo: '000000001A' }), '');
+  assert.equal(F.cardProblem({ id: '1141001', chartNo: '000000009Z' }), '');   // month without cards
+  const why = F.cardProblem({ id: '1151201', chartNo: '000000002B' });
+  assert.match(why, /沒有病歷號 000000002B/);
+  assert.match(why, /1151201 是另一位病人（病歷號 …001A）/);
+  assert.match(F.cardProblem({ id: '1151201', chartNo: '000000003C' }), /這位病人是 1151203/);
+  F.setBook([]);
+});

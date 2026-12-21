@@ -373,6 +373,7 @@
         onclick: () => select(c),
       }, el('strong', {}, c.id), el('span', {}, drug ? drug.value : c.symptoms),
       dupIds.has(c.id) ? el('span', { class: 'case-flag' }, '識別碼重複') : null,
+      !dupIds.has(c.id) && F.cardProblem(c) ? el('span', { class: 'case-flag' }, '與通報卡不符') : null,
       isDone(c) ? el('span', { class: 'case-flag ok' }, reportDay(c) ? `已通報 ${reportDay(c).replace(/^\d{4}\//, '')}` : '已通報') : null);
     }));
     // One click: a 檢驗資料 PDF for every case of the month.
@@ -533,6 +534,7 @@
     view.replaceChildren(
       el('div', { class: 'panel case-head' },
         idEditor(c),
+        F.cardProblem(c) ? el('div', { class: 'id-problem' }, F.cardProblem(c) + '。可按「修改識別碼」改成正確的號碼。') : null,
         el('span', { class: 'hint' }, `撰寫：${c.trainee || c.reporter || '—'}`),
         el('span', { class: 'actions' },
           el('button', { type: 'button', onclick: async () => { await makeAttachments([c]); select(c); } }, '檢驗資料 PDF'),
