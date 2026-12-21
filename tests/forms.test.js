@@ -180,3 +180,27 @@ test('a 識別碼 typed wrong on a form can be corrected; merging keeps it', () 
   F.setIdFixes({});
   assert.deepEqual(F.mergeCases([merged]).map(c => c.id), ['1151201', '1151201']);
 });
+
+test('a form whose 識別碼 is not the card\'s takes the card\'s number for that 病歷號', () => {
+  const head = ['時間戳記', '學員', '識別代碼 (請先詢問再填答)\r', '原通報單位識別代碼 (病歷號)\r', '通報者獲知日期\r', '不良反應症狀\r'];
+  const forms = () => F.readCases([head,
+    ['x', '甲', '1151201', '000000001A', '2026/12/1', 'Nausea'],
+    ['x', '乙', '1151201', '000000002B', '2026/12/3', 'Rash'],      // typed 01, card says 04
+    ['x', '丙', '1151202', '000000003C', '2026/12/2', 'EPS'],       // matches its card
+    ['x', '丁', '1151205', '000000004D', '2026/12/9', 'Itch'],      // two cards: same 得知日期 decides
+    ['x', '戊', '1151299', '000000009Z', '2026/12/9', 'Cough']]);  // no card: kept
+  F.setIdFixes({});
+  F.setBook([
+    { id: '1151201', chartNo: '000000001A', day: '2026-12-01' }, { id: '1151204', chartNo: '000000002B', day: '2026-12-03' },
+    { id: '1151202', chartNo: '000000003C', day: '2026-12-02' },
+    { id: '1151206', chartNo: '000000004D', day: '2026-12-09' }, { id: '1151208', chartNo: '000000004D', day: '2026-12-15' }]);
+  const got = F.mergeCases([forms()]).map(c => [c.origId, c.id, c.idFrom]);
+  assert.deepEqual(got, [
+    ['1151201', '1151201', ''], ['1151202', '1151202', ''], ['1151201', '1151204', 'cards'],
+    ['1151205', '1151206', 'cards'], ['1151299', '1151299', '']]);
+  // A correction by hand wins over the cards.
+  F.setIdFixes({ '1151201|000000002B': '1151207' });
+  assert.ok(F.mergeCases([forms()]).some(c => c.id === '1151207'));
+  F.setIdFixes({});
+  F.setBook([]);
+});

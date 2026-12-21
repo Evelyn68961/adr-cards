@@ -86,16 +86,43 @@
     return cases;
   }
 
-  // 識別碼 typed wrong on a form, corrected by hand on the TFDA page:
-  // "<識別碼 on the form>|<病歷號>" -> the right 識別碼 (see idfix.js).
+  // 識別碼 typed wrong on a form. Two ways to the right number:
+  // - corrected by hand on the TFDA page: "<識別碼 on the form>|<病歷號>" -> id
+  //   (see idfix.js); this always wins;
+  // - matched to ADR通報.xlsx (the cards): when the form's number is not one of
+  //   that patient's case numbers there, the patient's case is used (if only
+  //   one fits: the only one, else the one of the same month or 得知日期).
   let idFixes = {};
+  let book = [];          // [{ id, chartNo, day: 'yyyy-mm-dd' }] from ADR通報.xlsx
   const fixKey = c => (c.origId || c.id) + '|' + c.chartNo;
   function setIdFixes(map) { idFixes = Object.assign({}, map); }
-  // Sets c.id from the corrections (c.origId keeps what the form says).
+  function setBook(list) {
+    book = (list || []).filter(b => /^\d{7}$/.test(b.id) && b.chartNo)
+      .map(b => ({ id: b.id, chartNo: String(b.chartNo).trim().toUpperCase(), day: b.day || '' }));
+  }
+
+  // The card's 識別碼 for a form, or '' when the form's own number is fine
+  // or no single card fits. `taken`: "id|病歷號" of other forms' own numbers.
+  function bookId(c, taken) {
+    const chart = String(c.chartNo || '').trim().toUpperCase();
+    const mine = book.filter(b => b.chartNo === chart);
+    if (!mine.length || mine.some(b => b.id === c.origId)) return '';
+    const free = mine.filter(b => !taken.has(b.id + '|' + chart));
+    const one = list => (list.length === 1 ? list[0].id : '');
+    const days = [c.learned, c.onset].map(v => isoDate(v)).filter(Boolean);
+    return one(free) || one(free.filter(b => b.id.slice(0, 5) === c.origId.slice(0, 5))) ||
+      one(free.filter(b => days.includes(b.day))) || '';
+  }
+
+  // Sets c.id (c.origId keeps what the form says; c.idFrom says why it changed).
   function applyIdFixes(cases, fixes = idFixes) {
+    cases.forEach(c => { if (!c.origId) c.origId = c.id; });
+    const taken = new Set(cases.map(c => c.origId + '|' + String(c.chartNo || '').trim().toUpperCase()));
     for (const c of cases) {
-      if (!c.origId) c.origId = c.id;
-      c.id = fixes[fixKey(c)] || c.origId;
+      const hand = fixes[fixKey(c)];
+      const auto = hand ? '' : bookId(c, taken);
+      c.id = hand || auto || c.origId;
+      c.idFrom = hand ? 'hand' : auto ? 'cards' : '';
     }
     return cases;
   }
@@ -401,7 +428,7 @@
   const monthOf = c => c.id.slice(0, 5);
 
   const api = {
-    readCases, mergeCases, setIdFixes, applyIdFixes, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
+    readCases, mergeCases, setIdFixes, setBook, applyIdFixes, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
     pickOutcome, tfdaSections, attachmentContent, attachmentName, hasLabs, monthOf, isNone, hartwigLevel,
     SOURCES, SERIOUSNESS, OUTCOMES, AGE_KINDS, RECHALLENGE,
   };

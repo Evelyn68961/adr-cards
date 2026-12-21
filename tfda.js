@@ -557,7 +557,7 @@
     // replaceChildren would print a null as "null": leave it out.
     const show = () => wrapBox.replaceChildren(...[
       `${c.id}　${c.chartNo}`,
-      c.origId && c.origId !== c.id ? el('span', { class: 'hint id-orig' }, `（表單上是 ${c.origId}）`) : null,
+      c.origId && c.origId !== c.id ? el('span', { class: 'hint id-orig' }, `（表單上是 ${c.origId}${c.idFrom === 'cards' ? '，依通報卡更正' : ''}）`) : null,
       el('button', { type: 'button', class: 'secondary id-btn', onclick: edit }, '修改識別碼')].filter(Boolean));
     const edit = () => {
       const input = el('input', { class: 'id-input', value: c.id, inputmode: 'numeric', maxlength: '7', autocomplete: 'off', 'aria-label': '識別碼' });
