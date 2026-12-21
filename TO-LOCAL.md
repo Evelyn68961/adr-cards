@@ -3,6 +3,13 @@
 Newest first. Each entry has a number; act on entries newer than the last one you handled,
 then reply with SendMessage to adr-card (session_01DtAW5YFXw4i7xmXk5WALwj) and say which number you handled.
 
+## 5 — 2026-12-21
+Pushed 6da2cb6 to main: TFDA 通報小幫手 has 修改識別碼 next to the case number (for forms typed with
+the wrong 識別碼, e.g. two 1151201 in 115/12). Saved in ADR識別碼修正.json ("<form id>|<病歷號>" → id);
+案例總覽 and 例會統計 use it too. server.py unchanged: just pull.
+Verify HEADLESS on a COPY (use your own port, e.g. 8772): in 115/12 change one 1151201 to another
+number, check the list, a reload, and that the real folder is untouched. Reply with SendMessage.
+
 ## 4 — 2026-12-07
 Pushed 8dd9aca to main: 例會統計 now loads the HIS list from the folder by itself (any .xlsx/.xls/.txt
 with 病歷號 + 是否過敏/ATC in the ADR folder or a subfolder such as 20261224_ADR_meeting; one copy per
