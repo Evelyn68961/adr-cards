@@ -3,6 +3,15 @@
 Newest first. Each entry has a number; act on entries newer than the last one you handled,
 then reply with SendMessage to adr-card (session_01DtAW5YFXw4i7xmXk5WALwj) and say which number you handled.
 
+## 7 — 2026-12-23
+Pushed be4c1ee to main (request from "Case 1121205 drug discrepancy"): on tfda.html, when none of a form's
+可疑藥品 matches the card's 藥碼 or brand word (ADR通報.xlsx), a red line at the top of Drug Information
+says e.g. 「可疑藥品與通報卡藥碼（CEF10 Cefin 針）不符；通報卡的藥品只出現在案件描述，請確認表單。」
+No data is changed. One matching suspect is enough. Entries 5–6 (識別碼 fixes/matching) are in too.
+Verify HEADLESS on a COPY (own port): 1151205 should show the warning; the other 115/12 cases with a
+form should not (tell me any false alarms, e.g. a form that lists only the generic name). Reply with
+SendMessage.
+
 ## 6 — 2026-12-21
 Pushed to main: forms now take the card's 識別碼 (ADR通報.xlsx) by 病歷號 when the typed number is not
 one of that patient's card numbers (only card, else same month, else same 得知日期); the heading says
