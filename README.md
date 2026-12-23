@@ -176,6 +176,9 @@ For entering finished report forms into the TFDA online ADR form.
   press **修改識別碼** next to the number, type the right one and **儲存**. The correction is kept in
   `ADR識別碼修正.json` in the ADR folder (by the form's own number + 病歷號), and 案例總覽 and 例會統計
   use it too. Typing the form's own number again removes the correction.
+- If none of the form's 可疑藥品 is the card's drug (藥碼 or brand name from ADR通報.xlsx), a red line at
+  the top of Drug Information says so (e.g. 「可疑藥品與通報卡藥碼（CEF10 Cefin 針）不符；通報卡的藥品只
+  出現在案件描述」). Nothing is changed: the form writer fixes the form.
 - Pick a month and a case. The case is laid out in the TFDA tabs (General, Patient, Reaction 1/2,
   Drug, Upload). Click any value to copy it; choices show the option to click on TFDA, mapped from
   the internal wording (e.g. 民眾 → 民眾或其他非醫療人員, 其他嚴重不良反應 →

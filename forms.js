@@ -131,6 +131,29 @@
     return parts.join('；');
   }
 
+  // Whether the form's 可疑藥品 include the card's drug (ADR通報.xlsx 藥碼 /
+  // 藥名); '' when one of them does (one is enough), else a warning that also
+  // says where else on the form the card's drug appears. Nothing is changed.
+  function cardDrugCheck(c, codes, names) {
+    codes = (codes || []).map(x => String(x).trim().toUpperCase()).filter(Boolean);
+    names = (names || []).map(x => String(x).trim()).filter(Boolean);
+    if (!codes.length && !names.length) return '';
+    // The brand word of each card drug ("低 Tasigna 膠囊 150 mg" -> "tasigna").
+    const words = names.map(n => (n.match(/[A-Za-z][A-Za-z-]{2,}/) || [''])[0].toLowerCase()).filter(Boolean);
+    const has = text => {
+      const t = clean(text);
+      return codes.some(k => new RegExp('(^|[^A-Z0-9])' + k.replace(/[^A-Z0-9]/g, '') + '($|[^A-Z0-9])', 'i').test(t)) ||
+        words.some(w => t.toLowerCase().includes(w));
+    };
+    const suspects = parseDrugs(c.suspect);
+    if (suspects.some(d => has(d.items.map(i => i.value).join('\n')))) return '';
+    const card = codes.map((k, i) => [k, names[i] ? names[i].replace(/\s+\d.*$/, '') : ''].filter(Boolean).join(' ')).join('、') || names.join('、');
+    const where = [['併用產品', c.concomitant], ['交互作用產品', c.interacting], ['案件描述', c.description], ['其他相關資訊', c.other]]
+      .filter(([, v]) => has(v)).map(([k]) => k);
+    return (suspects.length ? `可疑藥品與通報卡藥碼（${card}）不符` : `表單沒有填可疑藥品（通報卡藥碼：${card}）`) +
+      (where.length ? `；通報卡的藥品只出現在${where.join('、')}` : '') + '，請確認表單。';
+  }
+
   // Sets c.id (c.origId keeps what the form says; c.idFrom says why it changed).
   function applyIdFixes(cases, fixes = idFixes) {
     cases.forEach(c => { if (!c.origId) c.origId = c.id; });
@@ -445,7 +468,7 @@
   const monthOf = c => c.id.slice(0, 5);
 
   const api = {
-    readCases, mergeCases, setIdFixes, setBook, applyIdFixes, cardProblem, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
+    readCases, mergeCases, setIdFixes, setBook, applyIdFixes, cardProblem, cardDrugCheck, fixKey, isoDate, splitAge, splitSymptoms, parseDrugs, tfdaDrug, pickSource, pickSeriousness,
     pickOutcome, tfdaSections, attachmentContent, attachmentName, hasLabs, monthOf, isNone, hartwigLevel,
     SOURCES, SERIOUSNESS, OUTCOMES, AGE_KINDS, RECHALLENGE,
   };

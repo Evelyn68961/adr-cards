@@ -22,6 +22,7 @@
   let lookup = null;      // licence finder, once data/tfda-licenses.json is loaded
   let licenseIndex = null;
   let reported = new Map();  // 識別碼 -> 藥碼 recorded in ADR通報.xlsx (HIS)
+  let reportedNames = new Map(); // 識別碼 -> 藥名 there
   let tfdaDates = new Map(); // 識別碼 -> day reported to TFDA (ADR通報.xlsx column N)
   let pdfDates = new Map();  // 識別碼 -> day ADR_<識別碼>_通報.pdf was saved
   const hospitalCache = new Map();
@@ -144,6 +145,7 @@
   async function readReported() {
     const map = new Map();
     tfdaDates = new Map();
+    reportedNames = new Map();
     try {
       const file = await window.ADRLocal.workbookFile(await folder.getFileHandle(WORKBOOK_NAME));
       const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
@@ -152,6 +154,7 @@
         for (const r of XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' })) {
           const id = String(r[0]).trim();
           if (/^\d{7}$/.test(id) && r[3]) map.set(id, String(r[3]).trim().toUpperCase());
+          if (/^\d{7}$/.test(id) && r[4]) reportedNames.set(id, String(r[4]).trim());
           const day = /^\d{7}$/.test(id) && window.ADRParse.parseDate(String(r[W.TFDA_COL] || '').trim());
           if (day) tfdaDates.set(id, slashDay(day));
         }
@@ -451,6 +454,14 @@
     return row;
   }
 
+  // The card's 藥碼 (ADR通報.xlsx) not among the form's 可疑藥品: say so at the
+  // top of the Drug section. The form writer fixes the form.
+  function drugCheck(c) {
+    const names = String(reportedNames.get(c.id) || '').split('、').map(n => window.ADRParse.cleanDrug(n));
+    const text = F.cardDrugCheck(c, window.ADRParse.splitCodes(reported.get(c.id)), names);
+    return text ? el('div', { class: 'tf-drug-check' }, text) : null;
+  }
+
   function drugBlock(group, i, groups) {
     if (!group.list.length) return null;
     const suspects = group.kind === '可疑藥品' ? [] : (groups.find(g => g.kind === '可疑藥品') || { list: [] }).list;
@@ -543,6 +554,7 @@
       ...sections.map(s => el('section', { class: 'panel tf-section' },
         el('h3', { class: 'tf-tab' }, s.tab),
         // Said once here instead of in every drug block.
+        s.drugs ? drugCheck(c) : null,
         s.drugs ? el('p', { class: 'tf-hint tf-drug-note' }, '每個藥品按 TFDA「新增藥品」依序填入。',
           el('span', { id: 'drugNotice' })) : null,
         ...(s.drugs || []).map(drugBlock),

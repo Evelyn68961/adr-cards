@@ -217,3 +217,18 @@ test('the page says why a form\'s 識別碼 does not match the cards', () => {
   assert.match(F.cardProblem({ id: '1151201', chartNo: '000000003C' }), /這位病人是 1151203/);
   F.setBook([]);
 });
+
+test('a warning when the form\'s 可疑藥品 do not include the card\'s drug', () => {
+  const form = (suspect, extra = {}) => Object.assign({ suspect, concomitant: '無', interacting: '', description: '', other: '' }, extra);
+  const taita = '[藥品一]\n1. 英文商品名：TAITA NO.2 INJECTION "OTSUKA"\n2. 許可證字號：衛署藥製字第012345號';
+  const cefin = '[藥品一]\n1. 英文商品名：Cefin Injection 2 g\n2. 成分：Ceftriaxone';
+  // 1151205: the card has CEF10 Cefin; the form lists only Taita, Cefin is only in the narrative.
+  const msg = F.cardDrugCheck(form(taita, { description: '使用 Cefin 後出現皮疹' }), ['CEF10'], ['Cefin 針 2 g/Vial']);
+  assert.equal(msg, '可疑藥品與通報卡藥碼（CEF10 Cefin 針）不符；通報卡的藥品只出現在案件描述，請確認表單。');
+  // One of several suspects matching is enough; the code alone also matches.
+  assert.equal(F.cardDrugCheck(form(taita + '\n' + cefin.replace('藥品一', '藥品二')), ['CEF10'], ['Cefin 針 2 g/Vial']), '');
+  assert.equal(F.cardDrugCheck(form('[藥品一]\n1. 院內藥碼：CEF10'), ['CEF10'], ['']), '');
+  // No suspect at all, no card: said or silent.
+  assert.match(F.cardDrugCheck(form(''), ['CEF10'], ['Cefin 針 2 g/Vial']), /表單沒有填可疑藥品/);
+  assert.equal(F.cardDrugCheck(form(taita), [], []), '');
+});
