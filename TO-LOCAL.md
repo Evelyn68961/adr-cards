@@ -8,7 +8,8 @@ Pushed be4c1ee to main (request from "Case 1121205 drug discrepancy"): on tfda.h
 可疑藥品 matches the card's 藥碼 or brand word (ADR通報.xlsx), a red line at the top of Drug Information
 says e.g. 「可疑藥品與通報卡藥碼（CEF10 Cefin 針）不符；通報卡的藥品只出現在案件描述，請確認表單。」
 No data is changed. One matching suspect is enough. Entries 5–6 (識別碼 fixes/matching) are in too.
-Verify HEADLESS on a COPY (own port): 1151205 should show the warning; the other 115/12 cases with a
+Update: 5c89a1b compares by ingredient too (1151201 Paraflex vs Solacon, 1151208 Wellbutrin vs Buporin = no warning).
+Verify HEADLESS on a COPY (own port): 1151205 and the empty-可疑藥品 form (…328J) should warn; the others with a
 form should not (tell me any false alarms, e.g. a form that lists only the generic name). Reply with
 SendMessage.
 
