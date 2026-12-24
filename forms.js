@@ -134,7 +134,15 @@
   // Whether the form's 可疑藥品 include the card's drug (ADR通報.xlsx 藥碼 /
   // 藥名); '' when one of them does (one is enough), else a warning that also
   // says where else on the form the card's drug appears. Nothing is changed.
-  function cardDrugCheck(c, codes, names) {
+  // Ingredient words of a 成分 text ("ACETAMINOPHEN 500 MG + CHLORZOXAZONE" ->
+  // acetaminophen, chlorzoxazone), without salts and dose words.
+  const NOT_INGREDIENT = /^(hydrochloride|hydrochlorid|sodium|potassium|calcium|magnesium|sulfate|sulphate|phosphate|acetate|maleate|citrate|tartrate|mesylate|besylate|fumarate|succinate|bromide|chloride|hydrobromide|monohydrate|dihydrate|trihydrate|anhydrous|equivalent|tablets?|capsules?|injection|film|coated|extended|release|sustained|tromethamine)$/;
+  const ingredientWords = text => new Set((String(text || '').toLowerCase().match(/[a-z]{5,}/g) || []).filter(w => !NOT_INGREDIENT.test(w)));
+
+  // `ingredients` (optional): { card: [成分 of the card's drugs], suspects: [[成分 …] per 可疑藥品] },
+  // looked up by the page (TFDA licences, hospital drug list); another brand
+  // of the card's ingredient counts as the card's drug.
+  function cardDrugCheck(c, codes, names, ingredients = {}) {
     codes = (codes || []).map(x => String(x).trim().toUpperCase()).filter(Boolean);
     names = (names || []).map(x => String(x).trim()).filter(Boolean);
     if (!codes.length && !names.length) return '';
@@ -147,6 +155,13 @@
     };
     const suspects = parseDrugs(c.suspect);
     if (suspects.some(d => has(d.items.map(i => i.value).join('\n')))) return '';
+    const cardWords = ingredientWords((ingredients.card || []).join(' '));
+    const sameIngredient = (d, i) => {
+      const words = ingredientWords([...(ingredients.suspects && ingredients.suspects[i] || []),
+        ...d.items.filter(x => /成分|學名|英文/.test(x.label)).map(x => x.value)].join(' '));
+      return [...words].some(w => cardWords.has(w));
+    };
+    if (cardWords.size && suspects.some(sameIngredient)) return '';
     const card = codes.map((k, i) => [k, names[i] ? names[i].replace(/\s+\d.*$/, '') : ''].filter(Boolean).join(' ')).join('、') || names.join('、');
     const where = [['併用產品', c.concomitant], ['交互作用產品', c.interacting], ['案件描述', c.description], ['其他相關資訊', c.other]]
       .filter(([, v]) => has(v)).map(([k]) => k);

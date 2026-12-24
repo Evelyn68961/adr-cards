@@ -232,3 +232,14 @@ test('a warning when the form\'s 可疑藥品 do not include the card\'s drug', 
   assert.match(F.cardDrugCheck(form(''), ['CEF10'], ['Cefin 針 2 g/Vial']), /表單沒有填可疑藥品/);
   assert.equal(F.cardDrugCheck(form(taita), [], []), '');
 });
+
+test('another brand of the card\'s ingredient is not a mismatch', () => {
+  const c = { suspect: '[藥品一]\n1. 英文商品名：ACETAL 500 mg\n[藥品二]\n1. 英文商品名：SOLACON', concomitant: '', interacting: '', description: '', other: '' };
+  // 1151201: card PAR07 Paraflex (chlorzoxazone); the TFDA licence of Solacon names chlorzoxazone.
+  assert.equal(F.cardDrugCheck(c, ['PAR07'], ['Paraflex'], { card: ['CHLORZOXAZONE'], suspects: [['ACETAMINOPHEN'], ['CHLORZOXAZONE 200 MG']] }), '');
+  // 1151208: Buporin SR vs Wellbutrin XL, both bupropion hydrochloride.
+  const w = { suspect: '[藥品一]\n1. 英文商品名：Buporin SR\n2. 成分：Bupropion HCl', concomitant: '', interacting: '', description: '', other: '' };
+  assert.equal(F.cardDrugCheck(w, ['WEL02'], ['Wellbutrin XL'], { card: ['Bupropion Hydrochloride'] }), '');
+  // A salt word alone is not the same ingredient.
+  assert.notEqual(F.cardDrugCheck(w, ['X1'], ['Other'], { card: ['Metformin hydrochloride'] }), '');
+});

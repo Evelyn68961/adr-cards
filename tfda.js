@@ -457,9 +457,33 @@
   // The card's 藥碼 (ADR通報.xlsx) not among the form's 可疑藥品: say so at the
   // top of the Drug section. The form writer fixes the form.
   function drugCheck(c) {
+    const codes = window.ADRParse.splitCodes(reported.get(c.id));
     const names = String(reportedNames.get(c.id) || '').split('、').map(n => window.ADRParse.cleanDrug(n));
-    const text = F.cardDrugCheck(c, window.ADRParse.splitCodes(reported.get(c.id)), names);
-    return text ? el('div', { class: 'tf-drug-check' }, text) : null;
+    // Ingredients: the TFDA licence found by name, for the card's drugs and the form's.
+    const ingr = name => {
+      if (!licenseIndex || !name) return '';
+      const hit = window.ADRLicenses.findLicenses(licenseIndex, { en: name }, 1)[0];
+      return hit ? hit.ingredient : '';
+    };
+    const suspects = F.parseDrugs(c.suspect).map(d => {
+      const en = (d.items.find(i => /英文/.test(i.label)) || {}).value || '';
+      const zh = (d.items.find(i => /中文/.test(i.label)) || {}).value || '';
+      const hit = licenseIndex && (en || zh) ? window.ADRLicenses.findLicenses(licenseIndex, { en, zh }, 1)[0] : null;
+      return hit ? [hit.ingredient] : [];
+    });
+    const ingredients = { card: names.map(ingr), suspects };
+    const text = F.cardDrugCheck(c, codes, names, ingredients);
+    if (!text) return null;
+    const box = el('div', { class: 'tf-drug-check' }, text);
+    // The hospital drug list gives the card's 藥名 (generic name) by 藥碼: with
+    // it the same ingredient under another brand is not a mismatch.
+    Promise.all(codes.map(code => hospitalDetail(code).catch(() => null))).then(details => {
+      const generic = details.filter(Boolean).map(d => d.generic);
+      if (!generic.length) return;
+      const again = F.cardDrugCheck(c, codes, names, { card: ingredients.card.concat(generic), suspects });
+      if (!again) box.remove(); else box.textContent = again;
+    });
+    return box;
   }
 
   function drugBlock(group, i, groups) {
